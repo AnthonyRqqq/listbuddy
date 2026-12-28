@@ -32,6 +32,10 @@ module.exports = async function inventoryApiSmoke(url, user, otherUser) {
   assert.equal(child.parent_category_id, root._id);
   assert.ok((await request(categoryMutation, { input: { title: 'Wrong owner', parent_category_id: root._id } }, `Bearer ${signToken(otherUser)}`)).errors);
   const location = (await success('mutation { createInventoryLocation(title: "API shelf") { _id } }')).createInventoryLocation;
+  const rename = 'mutation($id: ID!, $v: Int!) { renameInventoryLocation(id: $id, expected_version: $v, title: "Renamed API shelf") { _id title } }';
+  assert.ok((await request(rename, { id: location._id, v: 0 }, `Bearer ${signToken(otherUser)}`)).errors);
+  await success(rename, { id: location._id, v: 0 });
+  assert.equal((await request(rename, { id: location._id, v: 0 })).errors[0].extensions.code, 'CONFLICT');
   const createItem = 'mutation($input: InventoryItemInput!) { createInventoryItem(input: $input) { _id version category_ids stock_entries { quantity unit location_id } stock_totals { quantity unit } } }';
   const input = {
     title: 'API stock', category_ids: [root._id, child._id],

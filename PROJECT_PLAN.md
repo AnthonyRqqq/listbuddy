@@ -1,6 +1,6 @@
 # ListBuddy Inventory App Roadmap
 
-Status: Milestones 1 and 2 complete for the canonical inventory model. The owner UI now uses nested categories, multiple memberships, decimal stock, exact totals, and version-checked edits. Legacy records remain explicitly separate and unchanged. Next: milestone 3 authorization and sharing. Hierarchy moves/deletions and migration tooling remain tracked in milestones 3–5. See [docs/BASELINE.md](docs/BASELINE.md) and [docs/INVENTORY_MODEL.md](docs/INVENTORY_MODEL.md).
+Status: Milestones 1–2 complete. Milestone 3 authorization/sharing and much of milestone 4 are implemented and tested: inherited viewer/editor access, filtered shared inventory, collaborator editing/unlinking, owner sharing controls, search, descendant-category/location filters, exact filtered totals, and versioned location renaming. Canonical moves/deletion, transaction coordination, migration tooling, and release preparation remain open. Preserved inventory is unchanged. See [docs/BASELINE.md](docs/BASELINE.md) and [docs/INVENTORY_MODEL.md](docs/INVENTORY_MODEL.md).
 
 ## Summary
 
@@ -75,7 +75,7 @@ Implemented model: Decimal128 stock, decimal-string GraphQL reads/writes, exact 
 
 Verification at this checkpoint: 14 backend tests, frontend lint, and production build pass (existing bundle-size warning). `npm.cmd run test:e2e` passes owner-isolated snapshots, legacy exclusion, typed writes, decimal precision, concurrency rejection, and both earlier/new browser workflows. New browser coverage includes nested category creation, two locations, multiple membership, exact mixed-unit totals, reload persistence, stale-draft recovery, unlinking, empty stock, and a 390px viewport. The runner removes only its randomly named database. No preserved inventory was read or changed. The previous checkpoint configured a private ignored local `JWT_SECRET`.
 
-Next session: begin milestone 3 by centralizing verified identity and access checks across every legacy/new read and write, then implement inherited viewer/editor sharing. The new snapshot is owner-scoped, but legacy read endpoints are still not authorized. Preserve the tested canonical UI. Category moves and deletion require a database-level concurrency strategy before exposure, not a process-local lock or document hook alone. Migration tooling must remain separate from authorization to inspect/apply changes to preserved inventory.
+Next session: continue from the 2026-12-28 sharing/discovery checkpoint below. Implement transaction-coordinated category moves and explicit owner deletion, preserving the tested owner/editor/viewer workflows. All public relationship writers must participate in the same per-owner transaction protocol before deletion/moves are exposed. Migration tooling remains separate from authorization to inspect/apply changes to preserved inventory.
 
 Completion criteria: fixtures demonstrate nested categories, shared item membership, and stock across locations with mixed units without duplicate counting.
 
@@ -84,13 +84,15 @@ Completion criteria: fixtures demonstrate nested categories, shared item members
 Dependencies: milestone 2.
 
 - [x] Send account tokens with frontend requests and validate them in GraphQL context.
-- [ ] Derive identity from the authenticated session instead of caller-supplied user IDs.
+- [x] Derive identity from the authenticated session instead of caller-supplied user IDs.
 - [x] Move the signing secret into environment configuration.
-- [ ] Centralize inherited viewer/editor access checks for every query and mutation.
+- [x] Centralize inherited access in canonical sharing operations; legacy operations explicitly enforce owner-only access and filter nested references.
 - [ ] Reserve sharing changes, category moves, and category deletion for owners.
 - [ ] Allow editors to manage item contents and stock; reserve permanent item deletion for its owner.
-- [ ] Treat removing an item from a category as unlinking it, retaining the item and its other memberships.
-- [ ] Prevent access to a shared item from exposing other categories or other items the user cannot access.
+- [x] Treat removing an item from a category as unlinking it, retaining the item and its other memberships.
+- [x] Prevent access to a shared item from exposing other categories or other items the user cannot access.
+
+Implemented parts of the remaining permission bullets: sharing changes are owner-only; editors can update contents/stock and link/unlink editable categories. Category moves and canonical deletion remain unavailable to everyone until their transaction-safe operations are implemented. These combined checklist items remain open for that work.
 
 Completion criteria: automated tests prove ownership, inherited sharing, direct sharing, and access revocation across nested categories and shared items.
 
@@ -98,14 +100,14 @@ Completion criteria: automated tests prove ownership, inherited sharing, direct 
 
 Dependencies: milestones 2 and 3.
 
-- [ ] Provide category navigation, item details, search, and filters for category and location.
-- [ ] Implement item creation, editing, category linking/unlinking, and stock editing across locations.
-- [ ] Show totals grouped by unit, counting each item once in aggregate views.
+- [x] Provide category paths/descendant filtering, item detail cards, name search, and location filters.
+- [x] Implement owner item creation, owner/editor editing, category linking/unlinking, and stock editing across locations.
+- [x] Show totals grouped by unit, counting each item once in aggregate views, including exact filtered totals.
 - [ ] Provide owner-managed locations and category sharing controls.
-- [ ] Keep unassigned items accessible to their owner.
+- [x] Keep unassigned items accessible to their owner.
 - [ ] Block category deletion until children and item memberships have been moved or removed.
 - [ ] Block location deletion while stock entries reference it.
-- [ ] Serialize category moves and relationship/deletion changes at the database level before exposing them; current public API blocks these operations entirely.
+- [ ] Serialize category moves and all relevant relationship/deletion writers at the database level before exposing moves/deletion; current membership edits use item-version checks and canonical moves/deletion remain blocked.
 - [ ] Add clear loading, empty, validation, permission-denied, and failure states.
 - [ ] Support usable layouts and keyboard interaction on desktop and mobile browsers.
 
@@ -128,9 +130,9 @@ Completion criteria: acceptance tests pass, and deployment and recovery procedur
 ## API and data compatibility checklist
 
 - [ ] Replace client-selected table names and unrestricted JSON writes with explicit inventory and sharing inputs and operations.
-- [ ] Remove reliance on supplied user IDs for authorization; use verified request identity.
+- [x] Remove reliance on supplied user IDs for authorization; use verified request identity.
 - [ ] Replace the single item quantity/location interface with stock entries and decimal-string quantities.
-- [ ] Expose category hierarchy, multiple item memberships, and effective access without leaking inaccessible relationships.
+- [x] Expose category hierarchy, multiple item memberships, and effective access without leaking inaccessible relationships.
 - [ ] Update frontend queries, mutations, forms, and cache handling alongside backend interface changes.
 - [ ] Inventory existing data and define migration/rollback steps before applying schema changes to preserved records.
 
@@ -138,9 +140,9 @@ Completion criteria: acceptance tests pass, and deployment and recovery procedur
 
 - [x] Fractional and zero quantities work; negative and malformed quantities are rejected.
 - [x] Mixed units and unspecified units produce separate totals without duplicate counting.
-- [ ] Nested access inheritance and stronger direct child permissions work.
-- [ ] Multiple-category access uses the strongest role; revoking one grant preserves any remaining valid access path.
-- [ ] Unauthorized requests, expired tokens, forged user IDs, and unauthorized relationship changes are rejected.
+- [x] Nested access inheritance and stronger direct child permissions work.
+- [x] Multiple-category access uses the strongest role; revoking one grant preserves any remaining valid access path.
+- [x] Unauthorized requests, expired tokens, forged user IDs, and unauthorized relationship changes are rejected for the implemented operations.
 - [x] Category cycles are rejected by document validation; public category moves remain unavailable pending concurrency protection.
 - [ ] Unlinking preserves an item and its other memberships; permanent deletion follows owner permissions.
 - [ ] Category and location deletion respect referenced data.
@@ -179,3 +181,33 @@ These defaults were included in the proposed roadmap and can be revised explicit
 | 2026-10-18 | Continued milestone 2 with additive category parents, canonical multi-category item membership, GraphQL relationship reads, legacy-write guards, and isolated persisted hierarchy fixtures. All 11 tests, lint, build, and database/browser smoke checks pass. Public writes, concurrency protection, UI transition, and migration remain open; checkpoint above records the next work. |
 | 2026-10-18 | Added authenticated typed inventory creation and version-checked item replacement. Pulled bearer-token transport and environment signing-secret setup forward from milestone 3. Restricted legacy writes, blocked canonical/location deletion, and verified exact decimal writes, unlinking, ownership, and simultaneous edit rejection. All 14 backend tests, lint, build, and isolated database/browser checks pass. UI, authorized reads/sharing, hierarchy moves/deletions, and migration remain open. |
 | 2026-10-18 | Completed milestone 2's canonical model and fixture criteria with an owner-scoped snapshot and default inventory UI. Verified nested categories, mixed-unit decimal stock, deduplication, conflict reload, unlinking, empty stock, and mobile width. Earlier records remain on `/legacy-lists`, excluded from canonical totals. Remaining moves/deletions and executable migration work are tracked in their original milestones 3–5, rather than extending milestone 2 beyond its model/migration-requirements scope. |
+
+## Milestone 3 implementation checkpoint (2026-12-28)
+
+Legacy top-level inventory reads now require verified identity and ownership. Account and category-list queries reject mismatched caller IDs; untyped legacy sharing grants no longer authorize category listing. Added anonymous/forged-identity regression tests; all 16 backend tests pass. This is a partial checkpoint, not completion of the authorization boundary.
+
+Next: filter every nested relationship and account field, centralize effective access, restrict legacy write fields, then implement explicit viewer/editor grants and collaborator workflows. Nested legacy references remain an authorization gap. No preserved inventory was inspected or migrated.
+
+Database/browser verification also passed: authenticated API checks, earlier-list workflows, and canonical inventory editing/conflict/mobile checks. The isolated test database was removed.
+
+### Nested legacy read checkpoint (2026-12-28)
+
+Added ownership-filtered nested resolvers for legacy items, subcategories, notes, locations, related records, and user inventory arrays. Populated documents are re-queried with authenticated ownership rather than trusted. Legacy sharing-user lists are suppressed, and primary-user details are limited to the current account. Generic create payloads now use per-model field allowlists. All 17 backend tests pass.
+
+This remains partial milestone 3 work: audit raw relationship IDs and canonical nested paths, add adversarial GraphQL integration fixtures, then implement centralized effective roles and sharing. No viewer/editor grants or collaborator UI have been implemented. Preserve existing changes and do not mark the authorization boundary complete.
+
+The isolated database/browser smoke suite also passed after these changes, including earlier-list and canonical inventory workflows. Its disposable database was removed.
+
+### Sharing implementation checkpoint (2026-12-28)
+
+Implemented explicit viewer/editor category grants, strongest inherited roles, sharedInventory with filtered memberships/parents and referenced locations, owner-only share management, editor content updates, and versioned link/unlink operations. Added owner sharing controls, shared inventory UI, read-only viewer controls, editor content and membership dialogs, and draft retention after revocation. Legacy endpoints remain owner-only; collaborators use the filtered shared snapshot. Fixed legacy category-as-location writes and filtered raw foreign relationship IDs.
+
+Verification: 19 backend tests, lint, production build, and isolated API/browser smoke pass. Integration tests cover malformed legacy references, inheritance, stronger grants, alternate access paths, hidden data, version conflicts, revocation, editor unlinking, owner sharing UI, viewer/edit controls, and mobile width. Existing owner/legacy workflows still pass. No preserved inventory was inspected or migrated.
+
+Next: search and descendant-category/location filters with exact filtered totals. Database-level transaction coordination for category moves/deletion and reference changes remains pending; those destructive canonical operations remain unavailable. Executable migration and release verification remain pending. Grants are checked per request; an already-authorized in-flight request may complete after revocation.
+
+### Discovery and location checkpoint (2026-12-28)
+
+Added name search, descendant-category and location filtering (including unspecified locations), deduplicated exact filtered totals, and owner location renaming with version conflicts. Global totals remain separately visible. Owner/editor/viewer browser flows, location rename propagation, search/filter totals, stale writes, and mobile width pass. Current verification: all 20 backend/helper tests, lint, build, and isolated API/browser smoke pass; only the existing bundle-size warning remains.
+
+Next concrete implementation: introduce a transaction coordinator that writes a per-owner revision record, thread sessions through model validation and all canonical/legacy reference-changing writers (including grants), then add owner-only category move/delete, location delete, and permanent item delete. Require transaction-capable MongoDB; fail clearly rather than falling back to a process-local lock. Verify opposing moves, concurrent link/delete, stock/location-delete, and revocation/edit races before exposing these operations. After that, finish keyboard acceptance, replace generic compatibility writes, and implement/rehearse migration tooling on disposable fixtures. No preserved data or deployment was touched.

@@ -8,6 +8,7 @@ const { User, Category, Item, Location } = require('../server/models');
 const stockFixture = require('../server/fixtures/stock');
 const inventoryFixture = require('../server/fixtures/inventory');
 const { stockTotals } = require('../server/utils/quantities');
+const { signToken } = require('../server/utils/auth');
 
 // Never accept a database name from arguments/environment. Only drop our own
 // randomly named database after proving it had no collections before this run.
@@ -37,7 +38,7 @@ async function run() {
   const otherUser = await User.create({ email: 'other@example.com', password: 'test-password' });
   await assert.rejects(Item.create(stockFixture(otherUser._id, seeded.location._id, secondLocation._id)), /belong to the item owner/);
   const stockResponse = await fetch(`http://127.0.0.1:${app.listener.address().port}/graphql`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', authorization: `Bearer ${signToken(seeded.user)}` },
     body: JSON.stringify({ query: 'query($id: ID!) { itemById(id: $id) { stock_entries { quantity unit location_id } stock_totals { quantity unit } } }', variables: { id: stock.id } }),
   });
   const stockResult = await stockResponse.json();
@@ -48,7 +49,7 @@ async function run() {
 
   const inventory = await inventoryFixture(seeded.user._id);
   const relationshipResponse = await fetch(`http://127.0.0.1:${app.listener.address().port}/graphql`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', authorization: `Bearer ${signToken(seeded.user)}` },
     body: JSON.stringify({ query: `query($id: ID!) {
       categoryById(id: $id) {
         member_items { _id category_ids stock_entries { quantity unit } }
@@ -69,6 +70,8 @@ async function run() {
   await assert.rejects(Item.create({ title: 'Invalid membership', primary_user: otherUser._id, category_ids: [inventory.root._id] }), /item owner/);
   console.log('PASS: persisted nested categories, shared membership, deduplicated mixed-unit totals, cycle and owner checks');
   await require('./inventory-smoke.cjs')(`http://127.0.0.1:${app.listener.address().port}/graphql`, seeded.user, otherUser);
+  const sharingFixtures = await require('./sharing-smoke.cjs')(`http://127.0.0.1:${app.listener.address().port}/graphql`);
+  await require('./access-smoke.cjs')(`http://127.0.0.1:${app.listener.address().port}/graphql`, seeded.user, otherUser);
 
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome', headless: true });
   const page = await browser.newPage();
@@ -122,6 +125,7 @@ async function run() {
   assert.deepEqual(errors, []);
   console.log('PASS: item/category deletion and returning-user login; no browser exceptions');
   await require('./inventory-ui-smoke.cjs')(page, baseURL, user);
+  await require('./sharing-ui-smoke.cjs')(browser, baseURL, sharingFixtures);
   assert.deepEqual(errors, []);
 }
 

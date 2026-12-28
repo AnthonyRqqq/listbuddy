@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { Types } = require('mongoose');
 const { ApolloServer } = require('@apollo/server');
-const { Category, Item } = require('../models');
+const { Category, Item, User } = require('../models');
 const { typeDefs, resolvers } = require('../schemas');
 
 test('hierarchy supports deep nesting and rejects cycles, missing ancestors and other owners', async (t) => {
@@ -55,12 +55,14 @@ test('canonical membership accepts multiple same-owner categories and rejects in
 });
 
 test('GraphQL reads canonical relationships without reusing legacy arrays', async (t) => {
+  t.mock.method(User, 'exists', async () => true);
   const owner = new Types.ObjectId();
   const root = new Category({ title: 'Root', primary_user: owner, parent_category: null });
   const child = new Category({ title: 'Child', primary_user: owner, parent_category: root._id });
   const item = new Item({ title: 'Linked', primary_user: owner, category_ids: [root._id, child._id] });
   t.mock.method(Category, 'find', async filter => {
     assert.equal(String(filter.primary_user), String(owner));
+    if (filter._id) return [root, child].filter(category => filter._id.$in.map(String).includes(category.id));
     return String(filter.parent_category) === root.id ? [child] : [];
   });
   t.mock.method(Item, 'find', async filter => {
@@ -72,7 +74,7 @@ test('GraphQL reads canonical relationships without reusing legacy arrays', asyn
     ...resolvers, Query: { ...resolvers.Query, categoryById: () => root },
   } });
   try {
-    const result = await server.executeOperation({ query: '{ categoryById(id: "root") { parent_category_id child_categories { parent_category_id } member_items { category_ids } } }' });
+    const result = await server.executeOperation({ query: '{ categoryById(id: "root") { parent_category_id child_categories { parent_category_id } member_items { category_ids } } }' }, { contextValue: { userId: owner.toString() } });
     assert.equal(result.body.singleResult.errors, undefined);
     const category = result.body.singleResult.data.categoryById;
     assert.equal(category.parent_category_id, null);

@@ -1,6 +1,6 @@
 # Inventory model: milestone 2
 
-Status: milestone 2's canonical model and fixture criteria are complete, including the owner UI and version-checked editing. Hierarchy moves, explicit deletions, sharing, and executable migration remain follow-on work. No migration has run against existing inventory.
+Status: canonical inventory, inherited sharing, owner/editor/viewer UI, exact filtered totals, and versioned location renaming are implemented. Hierarchy moves, explicit deletions, transaction coordination, and executable migration remain follow-on work. No migration has run against existing inventory.
 
 ## Additive category and membership model
 
@@ -45,24 +45,36 @@ Each stock input has `quantity: String!`, optional `location_id`, and optional `
 
 `Item.version` exposes Mongoose's version counter. Replacement loads and validates the proposed document, then updates using one atomic `_id`/owner/version filter and increments the version. A stale or losing simultaneous edit returns GraphQL code `CONFLICT` with a reload instruction. No partial title/membership/stock update is committed on conflict. This protects against these public writes, not arbitrary external database writes. Relationship existence remains stable because public category moves and canonical/location deletions are blocked; add equivalent transaction/serialization safeguards before enabling those operations.
 
-These operations currently serve owners only. Legacy read resolvers still lack authorization, and inherited viewer/editor permissions remain milestone 3; this is not a completed security boundary or release-ready API.
+The original inventory mutations serve owners. Additional sharing operations below support editors without exposing hidden relationships. Legacy read/write entry points enforce verified ownership, nested relationship results are re-queried with ownership filters, and raw foreign membership/parent/location IDs are suppressed. Untyped legacy sharing lists do not authorize access. Generic create uses explicit field allowlists; it no longer accepts a category ID as a location. This remains a development prototype pending the release checklist.
+
+## Sharing and collaborator operations
+
+Canonical categories hold explicit `grants` with unique recipients as maintained by the share API, each with role `viewer` or `editor`. The strongest direct/ancestor role wins; item access takes the strongest role through same-owner category memberships. Invalid ancestor chains fail closed for collaborators. Legacy inventory remains owner-only until reviewed migration. Permissions are recomputed per request; an already-authorized in-flight write may finish after revocation.
+
+- `setCategoryShare(categoryId, email, role)` and `removeCategoryShare(categoryId, userId)` require category ownership. Recipients must already be registered. Email matching uses the trimmed stored address; no emails are sent. Grant changes use category-version compare-and-set with bounded retries.
+- `categoryShares(categoryId)` exposes direct recipient IDs/emails/roles only to the owner. A removed direct grant does not cancel inherited access.
+- `sharedInventory` returns only other owners' accessible canonical categories/items, effective roles, filtered parent/membership IDs, deduplicated totals, and locations referenced by accessible stock. Private ancestor names, unrelated locations, legacy data, and grant recipient lists are absent.
+- `updateItemContents(id, expected_version, input)` lets owners/editors change title and stock while preserving all memberships, including hidden ones. Editors may use only exposed locations belonging to the item owner. Version conflicts use `CONFLICT`.
+- `setItemCategoryMembership(id, categoryId, linked, expected_version)` requires editor-or-owner access to both the item and category and enforces a common owner. It changes only that membership and retains the item. Removing the last access path removes the item from the collaborator's next snapshot.
+- `renameInventoryLocation(id, expected_version, title)` requires location ownership and uses an atomic version check. It changes the reusable location title without changing any stock reference. Location deletion remains blocked.
+
+Shared inventory uses dedicated view types rather than the legacy graph. Legacy `categoryById`/`itemById` remain owner-only; collaborators use `sharedInventory`. Mutation results for collaborator writes contain only ID/version. No permission grants are cached between requests. Snapshot loading currently scales with inventories owned by grantors, so pagination/query optimization remains future work.
 
 ## Owner inventory UI and snapshot
 
 `myInventory` accepts no owner input, verifies the signed-in account, and queries categories/items/locations by that owner. Its dedicated view types expose only inventory fields, without nested account or sharing relationships. It returns canonical categories and items, reusable owned locations, exact inventory-wide totals, and counts of excluded legacy records. Both category IDs and stock arrays must exist for an item to be included; partial legacy records remain excluded rather than counted as zero. The query currently loads the whole owned inventory; pagination is future scaling work.
 
-The default `/lists` screen uses this snapshot with no Apollo result caching, refetches after successful mutations, and remounts on token changes. Category paths show nesting; item filters select direct category memberships or unassigned items. Aggregate totals always cover the whole canonical inventory, independent of the current filter. Entry quantities remain strings in forms and API variables. The owner can create categories/locations/items and edit title, all memberships, and all stock entries. No unit conversion is performed.
+The default `/lists` screen uses this snapshot with no Apollo result caching, refetches after successful mutations, and remounts on token/view changes. Category filters include descendants, name search is case-insensitive, and location filters include an unspecified option. Inventory totals cover the whole snapshot. Separately labeled filtered totals count each matching item once and only stock at the selected location; item detail cards still show all stock. Browser-side filtered arithmetic uses BigInt coefficients, never floating-point quantities. Owners can create categories/locations/items, rename locations, and edit item title/memberships/stock. No unit conversion is performed.
 
 On a conflict, the form retains the unsaved draft and blocks resubmission until the owner explicitly discards it and reloads the latest version (or cancels). Empty memberships keep the item accessible under Unassigned; empty stock remains explicit. Desktop and 390px mobile-width smoke checks cover creation, decimal totals, persistence, conflict recovery, unlinking, and empty stock.
 
-`/legacy-lists` retains earlier forms and hides canonical categories using `Category.uses_inventory_model`. A notice links to it when the snapshot reports legacy records. Legacy quantities are excluded from canonical totals and no migration happens on read. The shared-inventory tab explicitly reports that sharing is pending rather than showing the owner's data as shared inventory.
+`/legacy-lists` retains earlier forms and hides canonical categories using `Category.uses_inventory_model`. A notice links to it when the snapshot reports legacy records. Legacy quantities are excluded from canonical totals and no migration happens on read. `/lists?shared` shows collaborator inventory, effective roles, read-only viewer cards, editor content forms, and explicit membership controls. Owners manage direct shares from their category list. Revoked writes display an error while retaining the draft; refreshing removes inaccessible records. The same search/filter tools work in shared inventory.
 
 ## Follow-on work (milestones 3–5)
 
 - Add concurrency protection for hierarchy edits and deletion guards before public relationship mutations.
 - Migrate legacy category/item arrays into the implemented canonical parent and membership fields after a reviewed report and rehearsal.
-- Extend owner-only operations to inherited editor/viewer permissions in milestone 3 and protect all reads.
-- Add remaining discovery, location management, and collaboration workflows; complete keyboard/mobile acceptance coverage.
+- Add transaction-safe category moves and canonical deletion, plus remaining location management; complete full keyboard/mobile acceptance coverage.
 - Remove the earlier-list interface only after reviewed migration and compatibility verification.
 
 ## Migration requirements (no executable migration yet)
@@ -75,4 +87,4 @@ On a conflict, the form retains the unsaved draft and blocks resubmission until 
 6. Rehearse on a disposable copy; verify record counts, ownership, per-unit totals, references, and representative queries. Keep old fields during the compatibility period. Migration must be idempotent: never overwrite already-migrated stock or duplicate entries on rerun.
 7. Apply only after the report is resolved, with writes paused or a documented concurrency strategy. Record migrated IDs/version and pre-change values. Rollback must restore those values without erasing stock edits made after migration; if writes resumed, reconcile rather than blindly restoring.
 
-Owner/location document validation provides data integrity; request identity and owner checks now protect public writes. Full read authorization and inherited sharing enforcement remain milestone 3.
+Document validation provides data integrity; verified identity, ownership rules, and inherited sharing checks protect the implemented API operations. Transaction-coordinated moves/deletions and release validation remain pending.

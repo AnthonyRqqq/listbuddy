@@ -11,10 +11,6 @@ export default function ItemActionBar({ data, listId, refetch }) {
       required: true,
       value: 0,
     },
-    location: {
-      value: listId,
-      hidden: true,
-    },
   };
 
   const addtlUpdates = [

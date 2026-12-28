@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const { Category, Item, Location, Note, User } = require("../models");
 const { quantityString, stockTotals } = require('../utils/quantities');
 const { requireOwner, mutations: inventoryMutations, myInventory } = require('../utils/inventory');
+const sharing = require('../utils/sharing');
 const {
   checkData,
   handleRelationalDelete,
@@ -27,6 +28,8 @@ const resolvers = {
     location_id: entry => entry.location?._id || entry.location || null,
   },
   Query: {
+    sharedInventory: sharing.sharedInventory,
+    categoryShares: sharing.categoryShares,
     myInventory,
     userById: async (__, { id }) => {
       try {
@@ -74,6 +77,7 @@ const resolvers = {
     },
   },
   Mutation: {
+    ...sharing.mutations,
     ...inventoryMutations,
     createUser: async (parent, { email, password }) => {
       try {
@@ -147,6 +151,13 @@ const resolvers = {
       const owner = await requireOwner(context);
       if (user_id && String(user_id) !== owner) throw AuthenticationError;
       if (!['Category', 'Item', 'Location', 'Note'].includes(table)) throw new Error('Use the explicit account operations.');
+      const allowed = { Category: ['title'], Item: ['title', 'quantity', 'location'], Location: ['title'], Note: ['title', 'text'] };
+      if (Object.keys(data).some(field => !allowed[table].includes(field))) {
+        throw new Error('Unsupported legacy record field.');
+      }
+      if (data.location && !await Location.exists({ _id: data.location, primary_user: owner })) {
+        throw new Error('Location not found in your inventory.');
+      }
       // Legacy relational writes are limited to the existing UI's link operations.
       for (const update of addtlUpdates) {
         const { parentTable, parentId, field, action = 'push' } = update;
@@ -190,4 +201,29 @@ const resolvers = {
   },
 };
 
+// Authenticate legacy entry points before their existing resolver executes.
+// Nested relationship filtering is a separate checkpoint; sharing is not enabled.
+for (const [name, Model] of [['categoryById', Category], ['itemById', Item]]) {
+  const original = resolvers.Query[name];
+  resolvers.Query[name] = async (parent, args, context) => {
+    const owner = await requireOwner(context);
+    if (!await Model.exists({ _id: args.id, primary_user: owner })) {
+      throw new Error('Record not found or unavailable.');
+    }
+    return original(parent, args, context);
+  };
+}
+const originalUserQuery = resolvers.Query.userById;
+resolvers.Query.userById = async (parent, args, context) => {
+  const owner = await requireOwner(context);
+  if (String(args.id) !== String(owner)) throw new Error('Record not found or unavailable.');
+  return originalUserQuery(parent, args, context);
+};
+resolvers.Query.allCategories = async (_, { user_id }, context) => {
+  const owner = await requireOwner(context);
+  if (String(user_id) !== String(owner)) throw new Error('Record not found or unavailable.');
+  return Category.find({ primary_user: owner }).populate('subcategory').populate('items');
+};
+
+require('../utils/legacyAccess').installLegacyAccess(resolvers);
 module.exports = resolvers;

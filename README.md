@@ -18,7 +18,7 @@ npm run dev
 
 Open http://localhost:3000/lists. Vite proxies `/graphql` to port 3001. If changing the backend port, update `client/vite.config.js` too. The backend loads `server/.env` independently of the working directory and uses a ten-second server-selection timeout if MongoDB cannot be reached (DNS lookup can take longer).
 
-The inventory screen supports nested category creation, multiple item memberships, reusable locations, decimal stock entries, separate unit totals, and item editing with conflict recovery. Earlier records are available at `/legacy-lists` and are excluded from the new totals until migration. Sharing, category moves, and canonical deletion are not available yet.
+The inventory screen supports nested categories, multiple memberships, reusable locations with versioned renaming, decimal stock, search, descendant-category/location filtering, exact unit totals, and conflict recovery. Owners share categories with registered accounts as viewers or editors. Shared Lists shows accessible inventory; editors can update contents/stock and link/unlink editable categories. Earlier records remain at `/legacy-lists`, excluded from canonical totals until migration. Category moves and canonical deletion are not available yet.
 
 On Windows PowerShell, use `npm.cmd` instead of `npm` if execution policy blocks `npm.ps1`.
 
@@ -32,7 +32,7 @@ On Windows PowerShell, use `npm.cmd` instead of `npm` if execution policy blocks
 | `NODE_ENV` | Set to production to serve the built frontend from Express. |
 | `VITE_GRAPHQL_URL` | Optional frontend build-time API URL override in `client/.env`; defaults to `/graphql`. |
 
-The client sends bearer tokens. Typed inventory writes and the new inventory snapshot verify identity and enforce ownership; legacy writes have compatibility restrictions. Legacy read authorization and inherited sharing remain milestone 3 work, so use this prototype for local development only.
+The client sends bearer tokens. Owned inventory and legacy operations enforce ownership; shared inventory uses inherited viewer/editor grants with filtered relationships. Legacy writes have field restrictions and never confer sharing rights. Release hardening, transaction-safe moves/deletion, and migration remain incomplete; use this prototype for development only.
 
 ## Synthetic demo
 
@@ -75,4 +75,4 @@ For a local static-serving check, build, set `NODE_ENV=production`, and run `npm
 
 ## Manual workflow verification
 
-On a dedicated development database, verify signup/login, nested category and location creation, multiple-category items, decimal stock, reload persistence, editing, conflict recovery, and unlinking in `/lists`. Earlier-list creation/deletion remains at `/legacy-lists`. The smoke runner covers these owner workflows and checks mobile width; sharing and canonical deletion remain incomplete.
+On a dedicated development database, verify signup/login, category/location creation, location renaming, multiple-category items, decimal stock, search/filters, editing, conflict recovery, and unlinking in `/lists`. Share a category with a second registered account and verify viewer/editor behavior in Shared Lists. Earlier-list creation/deletion remains at `/legacy-lists`. The smoke runner covers owner and collaborator workflows, hidden relationships, revocation with draft retention, and mobile width. Canonical deletion remains unavailable.

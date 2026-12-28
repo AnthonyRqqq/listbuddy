@@ -12,6 +12,11 @@ const typedefs = `
 
 scalar JSON
 
+enum ShareRole { viewer editor }
+type CategoryShare { user_id: ID!, email: String!, role: ShareRole! }
+type ItemWriteResult { _id: ID!, version: Int! }
+input ItemContentsInput { title: String!, stock_entries: [InventoryStockInput!]! }
+
 type Auth {
     token: ID!
     user: User
@@ -84,6 +89,8 @@ input InventoryItemInput {
 }
 
 type Query {
+    sharedInventory: OwnedInventory!
+    categoryShares(categoryId: ID!): [CategoryShare!]!
     myInventory: OwnedInventory!
     userById(id: ID!): User
     categoryById(id: ID!): Category
@@ -101,17 +108,20 @@ type OwnedInventory {
 }
 
 type InventoryCategoryView {
+    effective_role: String
     _id: ID!
     title: String!
     parent_category_id: ID
 }
 
 type InventoryLocationView {
+    version: Int
     _id: ID!
     title: String!
 }
 
 type InventoryItemView {
+    effective_role: String
     _id: ID!
     title: String!
     version: Int!
@@ -121,6 +131,11 @@ type InventoryItemView {
 }
 
 type Mutation {
+    renameInventoryLocation(id: ID!, expected_version: Int!, title: String!): Location!
+    setCategoryShare(categoryId: ID!, email: String!, role: ShareRole!): Boolean!
+    removeCategoryShare(categoryId: ID!, userId: ID!): Boolean!
+    updateItemContents(id: ID!, expected_version: Int!, input: ItemContentsInput!): ItemWriteResult!
+    setItemCategoryMembership(id: ID!, categoryId: ID!, linked: Boolean!, expected_version: Int!): ItemWriteResult!
     createInventoryCategory(input: InventoryCategoryInput!): Category!
     createInventoryLocation(title: String!): Location!
     createInventoryItem(input: InventoryItemInput!): Item!

@@ -7,6 +7,10 @@ const schema = new Schema({})
 schema.add(BaseModel)
 
 schema.add({
+  grants: { type: [new Schema({
+    user_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    role: { type: String, enum: ['viewer', 'editor'], required: true },
+  }, { _id: false })], default: [] },
   // Undefined marks legacy hierarchy; null explicitly marks a canonical root.
   parent_category: { type: Schema.Types.ObjectId, ref: 'Category', default: undefined },
   subcategory: [

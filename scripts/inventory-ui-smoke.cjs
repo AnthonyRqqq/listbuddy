@@ -35,10 +35,25 @@ module.exports = async function inventoryUiSmoke(page, baseURL, user) {
   await card.getByText('0.3 kg', { exact: true }).waitFor();
   await page.getByRole('region', { name: 'Inventory totals' }).getByText('0.3 kg', { exact: true }).waitFor();
   assert.equal(await card.count(), 1);
+  await page.getByRole('button', { name: 'Rename Shelf A', exact: true }).click();
+  const rename = page.getByRole('dialog', { name: 'Edit location', exact: true });
+  await rename.getByLabel('Name', { exact: true }).fill('Shelf A renamed');
+  await rename.getByRole('button', { name: 'Save', exact: true }).click();
+  await rename.waitFor({ state: 'hidden' });
+  await card.getByText('Shelf A renamed: 0.1 kg', { exact: true }).waitFor();
   await page.reload();
   await card.getByText('0.3 kg', { exact: true }).waitFor();
   await page.getByLabel('Show items').selectOption({ label: 'Supplies / Workshop' });
   await card.waitFor();
+  await page.getByLabel('Show items').selectOption({ label: 'Supplies' });
+  await page.getByLabel('Search item names').fill('decimal');
+  await page.getByLabel('Filter by location', { exact: true }).selectOption({ label: 'Shelf A renamed' });
+  await page.getByRole('region', { name: 'Filtered totals', exact: true }).getByText('0.1 kg', { exact: true }).waitFor();
+  await page.getByRole('region', { name: 'Inventory totals', exact: true }).getByText('0.3 kg', { exact: true }).waitFor();
+  await page.getByLabel('Search item names').fill('no-match');
+  await page.getByText('No items in this view.', { exact: true }).waitFor();
+  await page.getByLabel('Search item names').fill('');
+  await page.getByLabel('Filter by location', { exact: true }).selectOption('all');
 
   await card.getByRole('button', { name: 'Edit Decimal supplies' }).click();
   dialog = page.getByRole('dialog', { name: 'Edit item', exact: true });
