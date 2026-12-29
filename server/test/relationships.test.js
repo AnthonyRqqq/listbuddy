@@ -83,13 +83,13 @@ test('GraphQL reads canonical relationships without reusing legacy arrays', asyn
   } finally { await server.stop(); }
 });
 
-test('legacy writes cannot bypass canonical relationship validation', async () => {
+test('legacy canonical write attempts require authentication before database work', async () => {
   for (const field of ['parent_category', 'category_ids', 'stock_entries', 'category_ids.0', 'stock_entries.0.quantity']) {
     await assert.rejects(resolvers.Mutation.createRecord(null, {
       table: 'Item', data: { [field]: [] },
-    }), /legacy record API/);
+    }), /authenticate/);
     await assert.rejects(resolvers.Mutation.createRecord(null, {
       table: 'Item', data: {}, addtlUpdates: [{ field }],
-    }), /legacy record API/);
+    }), /authenticate/);
   }
 });

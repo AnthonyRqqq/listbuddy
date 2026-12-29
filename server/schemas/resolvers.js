@@ -77,6 +77,7 @@ const resolvers = {
     },
   },
   Mutation: {
+    ...require('../utils/inventoryManagement').mutations,
     ...sharing.mutations,
     ...inventoryMutations,
     createUser: async (parent, { email, password }) => {
@@ -174,22 +175,11 @@ const resolvers = {
 
       data = { ...data, primary_user: owner };
 
-      let newRecord;
-      try {
-        newRecord = await Model.create({ ...data });
-      } catch (e) {
-        console.error(e);
-        throw new Error(`Error creating new "${table}" record.`);
-      }
-
-      try {
-        await handleRelationalUpdates({
+      const newRecord = await Model.create({ ...data });
+      await handleRelationalUpdates({
           relationalUpdates: addtlUpdates,
           recordData: newRecord,
-        });
-      } catch (e) {
-        console.error(e);
-      }
+      });
 
       return newRecord;
     },
@@ -202,7 +192,7 @@ const resolvers = {
 };
 
 // Authenticate legacy entry points before their existing resolver executes.
-// Nested relationship filtering is a separate checkpoint; sharing is not enabled.
+// Legacy graph reads remain owner-only; collaborator reads use sharedInventory.
 for (const [name, Model] of [['categoryById', Category], ['itemById', Item]]) {
   const original = resolvers.Query[name];
   resolvers.Query[name] = async (parent, args, context) => {
@@ -226,4 +216,10 @@ resolvers.Query.allCategories = async (_, { user_id }, context) => {
 };
 
 require('../utils/legacyAccess').installLegacyAccess(resolvers);
+const { transactional } = require('../utils/inventoryTransaction');
+for (const name of Object.keys(resolvers.Mutation)) {
+  if (!['login', 'createUser', 'updateRecord'].includes(name)) {
+    resolvers.Mutation[name] = transactional(name, resolvers.Mutation[name]);
+  }
+}
 module.exports = resolvers;

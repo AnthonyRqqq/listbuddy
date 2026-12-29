@@ -1,6 +1,6 @@
 # ListBuddy Inventory App Roadmap
 
-Status: Milestones 1–2 complete. Milestone 3 authorization/sharing and much of milestone 4 are implemented and tested: inherited viewer/editor access, filtered shared inventory, collaborator editing/unlinking, owner sharing controls, search, descendant-category/location filters, exact filtered totals, and versioned location renaming. Canonical moves/deletion, transaction coordination, migration tooling, and release preparation remain open. Preserved inventory is unchanged. See [docs/BASELINE.md](docs/BASELINE.md) and [docs/INVENTORY_MODEL.md](docs/INVENTORY_MODEL.md).
+Status: Milestones 1–3 complete. Core milestone 4 workflows now include transaction-coordinated category moves, confirmed owner deletion, reference guards, sharing, search, exact totals, and stock editing. Full keyboard/mobile acceptance and milestone 5 migration/release work remain. Database/browser verification can run on a disposable local replica set without Atlas. Preserved inventory is unchanged. See [docs/BASELINE.md](docs/BASELINE.md) and [docs/INVENTORY_MODEL.md](docs/INVENTORY_MODEL.md).
 
 ## Summary
 
@@ -75,7 +75,7 @@ Implemented model: Decimal128 stock, decimal-string GraphQL reads/writes, exact 
 
 Verification at this checkpoint: 14 backend tests, frontend lint, and production build pass (existing bundle-size warning). `npm.cmd run test:e2e` passes owner-isolated snapshots, legacy exclusion, typed writes, decimal precision, concurrency rejection, and both earlier/new browser workflows. New browser coverage includes nested category creation, two locations, multiple membership, exact mixed-unit totals, reload persistence, stale-draft recovery, unlinking, empty stock, and a 390px viewport. The runner removes only its randomly named database. No preserved inventory was read or changed. The previous checkpoint configured a private ignored local `JWT_SECRET`.
 
-Next session: continue from the 2026-12-28 sharing/discovery checkpoint below. Implement transaction-coordinated category moves and explicit owner deletion, preserving the tested owner/editor/viewer workflows. All public relationship writers must participate in the same per-owner transaction protocol before deletion/moves are exposed. Migration tooling remains separate from authorization to inspect/apply changes to preserved inventory.
+Next session: continue from the transaction/management checkpoint at the end of this plan. Finish keyboard/mobile acceptance, then replace generic compatibility writes and build migration reporting/rehearsal tools. Preserve the transaction coordinator for every inventory writer. Migration tooling remains separate from authorization to inspect/apply changes to preserved inventory.
 
 Completion criteria: fixtures demonstrate nested categories, shared item membership, and stock across locations with mixed units without duplicate counting.
 
@@ -87,12 +87,12 @@ Dependencies: milestone 2.
 - [x] Derive identity from the authenticated session instead of caller-supplied user IDs.
 - [x] Move the signing secret into environment configuration.
 - [x] Centralize inherited access in canonical sharing operations; legacy operations explicitly enforce owner-only access and filter nested references.
-- [ ] Reserve sharing changes, category moves, and category deletion for owners.
-- [ ] Allow editors to manage item contents and stock; reserve permanent item deletion for its owner.
+- [x] Reserve sharing changes, category moves, and category deletion for owners.
+- [x] Allow editors to manage item contents and stock; reserve permanent item deletion for its owner.
 - [x] Treat removing an item from a category as unlinking it, retaining the item and its other memberships.
 - [x] Prevent access to a shared item from exposing other categories or other items the user cannot access.
 
-Implemented parts of the remaining permission bullets: sharing changes are owner-only; editors can update contents/stock and link/unlink editable categories. Category moves and canonical deletion remain unavailable to everyone until their transaction-safe operations are implemented. These combined checklist items remain open for that work.
+Sharing and management mutations enforce ownership; editors can update contents/stock and link/unlink editable categories. Permissions and relationship validation execute inside per-owner serialized transactions. Revocation and editor writes have a consistent transaction order; a later edit cannot commit using a revoked grant.
 
 Completion criteria: automated tests prove ownership, inherited sharing, direct sharing, and access revocation across nested categories and shared items.
 
@@ -103,11 +103,11 @@ Dependencies: milestones 2 and 3.
 - [x] Provide category paths/descendant filtering, item detail cards, name search, and location filters.
 - [x] Implement owner item creation, owner/editor editing, category linking/unlinking, and stock editing across locations.
 - [x] Show totals grouped by unit, counting each item once in aggregate views, including exact filtered totals.
-- [ ] Provide owner-managed locations and category sharing controls.
+- [x] Provide owner-managed locations and category sharing controls.
 - [x] Keep unassigned items accessible to their owner.
-- [ ] Block category deletion until children and item memberships have been moved or removed.
-- [ ] Block location deletion while stock entries reference it.
-- [ ] Serialize category moves and all relevant relationship/deletion writers at the database level before exposing moves/deletion; current membership edits use item-version checks and canonical moves/deletion remain blocked.
+- [x] Block category deletion until children and item memberships have been moved or removed.
+- [x] Block location deletion while stock entries or legacy records reference it.
+- [x] Serialize inventory writes, sharing, moves and deletion per owner using MongoDB transactions and a shared revision write.
 - [ ] Add clear loading, empty, validation, permission-denied, and failure states.
 - [ ] Support usable layouts and keyboard interaction on desktop and mobile browsers.
 
@@ -143,9 +143,9 @@ Completion criteria: acceptance tests pass, and deployment and recovery procedur
 - [x] Nested access inheritance and stronger direct child permissions work.
 - [x] Multiple-category access uses the strongest role; revoking one grant preserves any remaining valid access path.
 - [x] Unauthorized requests, expired tokens, forged user IDs, and unauthorized relationship changes are rejected for the implemented operations.
-- [x] Category cycles are rejected by document validation; public category moves remain unavailable pending concurrency protection.
-- [ ] Unlinking preserves an item and its other memberships; permanent deletion follows owner permissions.
-- [ ] Category and location deletion respect referenced data.
+- [x] Category cycles are rejected, including opposing concurrent public moves.
+- [x] Unlinking preserves an item and its other memberships; permanent deletion follows owner permissions.
+- [x] Category and location deletion respect referenced data, including concurrent linking/stock writes.
 - [x] Concurrent stock edits through the typed API cannot silently overwrite newer changes.
 - [ ] Owner, editor, and viewer workflows work in desktop and mobile browser layouts.
 
@@ -211,3 +211,11 @@ Next: search and descendant-category/location filters with exact filtered totals
 Added name search, descendant-category and location filtering (including unspecified locations), deduplicated exact filtered totals, and owner location renaming with version conflicts. Global totals remain separately visible. Owner/editor/viewer browser flows, location rename propagation, search/filter totals, stale writes, and mobile width pass. Current verification: all 20 backend/helper tests, lint, build, and isolated API/browser smoke pass; only the existing bundle-size warning remains.
 
 Next concrete implementation: introduce a transaction coordinator that writes a per-owner revision record, thread sessions through model validation and all canonical/legacy reference-changing writers (including grants), then add owner-only category move/delete, location delete, and permanent item delete. Require transaction-capable MongoDB; fail clearly rather than falling back to a process-local lock. Verify opposing moves, concurrent link/delete, stock/location-delete, and revocation/edit races before exposing these operations. After that, finish keyboard acceptance, replace generic compatibility writes, and implement/rehearse migration tooling on disposable fixtures. No preserved data or deployment was touched.
+
+### Transaction and management checkpoint (2026-12-28)
+
+Implemented a per-owner revision lock in MongoDB transactions for all inventory mutations, including legacy writes and sharing. Added AsyncLocalStorage session propagation for model queries/saves/validation. Added owner-only versioned category moves and category/location/item deletion with reference guards and confirmed UI controls. Completed milestone 3 permission requirements. No preserved records were changed.
+
+Verification: 22 backend/helper tests, lint and build pass. The configured Atlas cluster was unreachable both inside and outside the sandbox, so added npm run test:e2e:local with a disposable real MongoDB replica set and a separate standalone rejection check. The full local suite passes: rollback of newly created referenced records and revision writes, opposing moves, link/delete and stock/location-delete races, revocation/edit ordering, owner management UI, and existing owner/editor/viewer workflows. Servers/databases are cleaned up. The root dependency audit is clean after compatible lodash/shell-quote updates; this is not a full server/client dependency audit.
+
+Next: finish keyboard/mobile acceptance and generic API replacement, then implement migration reporting, disposable-copy rehearsal, and release documentation. All future reference writers must use the transaction coordinator; direct raw/bulk/admin operations are outside its guarantees. Production/local development inventory writes now require a replica set or sharded cluster. The live Atlas connectivity issue remains unresolved, but local verification no longer depends on it. Stop at this tested transaction boundary before opening migration work.

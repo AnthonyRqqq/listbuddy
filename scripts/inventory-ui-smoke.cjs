@@ -93,5 +93,26 @@ module.exports = async function inventoryUiSmoke(page, baseURL, user) {
   await card.getByText('No stock entries.', { exact: true }).waitFor();
   assert.equal((await Item.findById(current._id)).stock_entries.length, 0);
   await page.setViewportSize({ width: 1280, height: 720 });
+  // Move the child out of the root, then delete the now-empty categories.
+  await page.getByRole('button', { name: 'Move Workshop', exact: true }).click();
+  const moveDialog = page.getByRole('dialog', { name: 'Move Workshop', exact: true });
+  await moveDialog.getByLabel('New parent category').selectOption('');
+  await moveDialog.getByRole('button', { name: 'Move category', exact: true }).click();
+  await moveDialog.waitFor({ state: 'hidden' });
+  async function remove(buttonName, title) {
+    await page.getByRole('button', { name: buttonName, exact: true }).click();
+    const confirmation = page.getByRole('dialog', { name: `Delete ${title}`, exact: true });
+    assert.equal(await confirmation.getByRole('button', { name: 'Delete permanently' }).isEnabled(), false);
+    await confirmation.getByRole('checkbox', { name: 'I understand this deletion is permanent.' }).check();
+    await confirmation.getByRole('button', { name: 'Delete permanently' }).click();
+    await confirmation.waitFor({ state: 'hidden' });
+  }
+  await remove('Delete category Supplies', 'Supplies');
+  await remove('Delete category Workshop', 'Workshop');
+  await remove('Delete location Shelf A renamed', 'Shelf A renamed');
+  await remove('Delete item Decimal supplies', 'Decimal supplies');
+  assert.equal(await Item.findById(current._id), null);
+  await card.waitFor({ state: 'hidden' });
+  console.log('PASS: owner category move, confirmed empty-category/location deletion, and permanent item deletion UI');
   console.log('PASS: inventory UI nesting, reusable locations, mixed decimals, deduplicated totals, persistence, conflict reload, unlinking, empty stock, and mobile width');
 };

@@ -11,5 +11,6 @@ schema.add({
   },
 });
 
+schema.plugin(require('../utils/inventoryTransaction').sessionPlugin);
 const Note = model("Note", schema);
 module.exports = Note;

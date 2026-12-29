@@ -4,7 +4,7 @@ Inventory tracking prototype using React/Vite, PrimeReact, GraphQL, Express, and
 
 ## Setup
 
-Prerequisites: Node.js 22 (verified with 22.19.0), npm, and an accessible MongoDB server (local or hosted). From the repository root:
+Prerequisites: Node.js 22 (verified with 22.19.0), npm, and an accessible MongoDB replica set or sharded cluster (local or hosted). Inventory writes require transactions; standalone MongoDB returns a configuration error. From the repository root:
 
 ```sh
 npm run setup
@@ -18,7 +18,7 @@ npm run dev
 
 Open http://localhost:3000/lists. Vite proxies `/graphql` to port 3001. If changing the backend port, update `client/vite.config.js` too. The backend loads `server/.env` independently of the working directory and uses a ten-second server-selection timeout if MongoDB cannot be reached (DNS lookup can take longer).
 
-The inventory screen supports nested categories, multiple memberships, reusable locations with versioned renaming, decimal stock, search, descendant-category/location filtering, exact unit totals, and conflict recovery. Owners share categories with registered accounts as viewers or editors. Shared Lists shows accessible inventory; editors can update contents/stock and link/unlink editable categories. Earlier records remain at `/legacy-lists`, excluded from canonical totals until migration. Category moves and canonical deletion are not available yet.
+The inventory screen supports nested categories, multiple memberships, reusable locations with versioned renaming, decimal stock, search, descendant-category/location filtering, exact unit totals, and conflict recovery. Owners share categories with registered accounts as viewers or editors. Shared Lists shows accessible inventory; editors can update contents/stock and link/unlink editable categories. Owners can move categories and explicitly confirm permanent item or empty-category/unreferenced-location deletion. Earlier records remain at `/legacy-lists`, excluded from canonical totals until migration.
 
 On Windows PowerShell, use `npm.cmd` instead of `npm` if execution policy blocks `npm.ps1`.
 
@@ -32,7 +32,7 @@ On Windows PowerShell, use `npm.cmd` instead of `npm` if execution policy blocks
 | `NODE_ENV` | Set to production to serve the built frontend from Express. |
 | `VITE_GRAPHQL_URL` | Optional frontend build-time API URL override in `client/.env`; defaults to `/graphql`. |
 
-The client sends bearer tokens. Owned inventory and legacy operations enforce ownership; shared inventory uses inherited viewer/editor grants with filtered relationships. Legacy writes have field restrictions and never confer sharing rights. Release hardening, transaction-safe moves/deletion, and migration remain incomplete; use this prototype for development only.
+The client sends bearer tokens. Owned inventory and legacy operations enforce ownership; shared inventory uses inherited viewer/editor grants with filtered relationships. Inventory writes serialize per owner inside database transactions, including grant changes and legacy reference writes. Legacy writes have field restrictions and never confer sharing rights. Migration and release hardening remain incomplete; use this prototype for development only.
 
 ## Synthetic demo
 
@@ -58,12 +58,15 @@ Tests use Node's built-in runner, model validation, and isolated model doubles w
 
 ```sh
 npm run build
+# Local disposable replica set: does not need Atlas or configured credentials.
+npm run test:e2e:local
+# Alternatively, a separate test database on the configured replica set:
 npm run test:e2e
 # Verify locked installs and all checks in a new temporary copy:
 npm run verify:fresh
 ```
 
-These checks require the configured MongoDB credentials to create/drop a separate test database and Google Chrome installed. Set `PLAYWRIGHT_CHANNEL=msedge` to use installed Microsoft Edge instead. Playwright runs headlessly. The test always generates its own `listbuddy_test_` database name, checks that it starts empty, and removes only that database afterward. It never uses the configured inventory database for test writes. A hard process interruption can leave a test database; its generated name is logged when the test starts.
+Browser checks require Google Chrome (or `PLAYWRIGHT_CHANNEL=msedge`). `test:e2e:local` starts a temporary local replica set using mongodb-memory-server, supplies its URI only to the test child, runs the suite, and stops/cleans the server. Its first run may download the MongoDB binary into `node_modules/.cache/mongodb-binaries`. It also verifies that a separate standalone server refuses writes without partial data. `test:e2e` and `verify:fresh` instead require configured credentials that can create/drop a separate test database on a transaction-capable MongoDB server. All tests generate a `listbuddy_test_` name, verify it starts empty, and remove only their own test database. No preserved inventory database is used for test writes. A hard interruption can leave a temporary database/process; the test database name is logged.
 
 The smoke test runs the built frontend and real API, checks synthetic seeding/refusal to reseed, signup, rejected login, returning-user login, category/item creation, reload persistence, and deletion. It also verifies the new stock model directly against MongoDB and GraphQL. `verify:fresh` installs from all three lockfiles in a temporary source copy, runs lint/unit tests/build, and runs the smoke test there. Credentials are supplied in memory, not copied into the temporary checkout. The temporary directory is retained for inspection.
 
@@ -75,4 +78,4 @@ For a local static-serving check, build, set `NODE_ENV=production`, and run `npm
 
 ## Manual workflow verification
 
-On a dedicated development database, verify signup/login, category/location creation, location renaming, multiple-category items, decimal stock, search/filters, editing, conflict recovery, and unlinking in `/lists`. Share a category with a second registered account and verify viewer/editor behavior in Shared Lists. Earlier-list creation/deletion remains at `/legacy-lists`. The smoke runner covers owner and collaborator workflows, hidden relationships, revocation with draft retention, and mobile width. Canonical deletion remains unavailable.
+On a dedicated development database, verify signup/login, category/location creation, location renaming, category moves, confirmed deletion, multiple-category items, decimal stock, search/filters, editing, conflict recovery, and unlinking in `/lists`. Share a category with a second registered account and verify viewer/editor behavior in Shared Lists. Earlier-list creation/deletion remains at `/legacy-lists`. Smoke coverage includes owner/collaborator browser workflows, hidden relationships, revocation with draft retention, mobile width, transaction rollback, and concurrent move/link/delete/stock/revocation scenarios.

@@ -2,7 +2,7 @@ import { gql } from '@apollo/client';
 
 export const INVENTORY = gql`query MyInventory {
   myInventory {
-    categories { _id title parent_category_id }
+    categories { _id title parent_category_id version }
     locations { _id title version }
     items { _id title version category_ids stock_entries { _id quantity unit location_id } stock_totals { quantity unit } }
     totals { quantity unit }

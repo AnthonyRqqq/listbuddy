@@ -15,5 +15,6 @@ schema.add({
   ],
 });
 
+schema.plugin(require('../utils/inventoryTransaction').sessionPlugin);
 const Location = model("Location", schema);
 module.exports = Location;

@@ -6,6 +6,7 @@ import Auth from '../lib/auth';
 import { INVENTORY, SHARED_INVENTORY, UPDATE_CONTENTS, CREATE_CATEGORY, CREATE_LOCATION, RENAME_LOCATION, CREATE_ITEM, REPLACE_ITEM, categoryPath } from '../lib/inventory';
 import { SharingDialog, MembershipDialog } from './Sharing';
 import { filteredInventory } from '../lib/inventoryView';
+import InventoryManagement from './InventoryManagement';
 import './Inventory.css';
 
 const subscribe = callback => {
@@ -66,11 +67,14 @@ function InventoryContent({ shared }) {
     <h2>Categories</h2>
     {!categories.length ? <p>No categories yet. Items can remain unassigned.</p> : <ul>{categories.map(category =>
       <li key={category._id}>{categoryPath(category, categories)} {shared ? `(${category.effective_role})` :
-        <button onClick={() => setDialog({ kind: 'sharing', category })} aria-label={`Share ${category.title}`}>Share</button>}</li>
+        <><button onClick={() => setDialog({ kind: 'sharing', category })} aria-label={`Share ${category.title}`}>Share</button>
+          <button onClick={() => setDialog({ kind: 'management', action: { operation: 'move', kind: 'category', record: category } })} aria-label={`Move ${category.title}`}>Move</button>
+          <button onClick={() => setDialog({ kind: 'management', action: { operation: 'delete', kind: 'category', record: category } })} aria-label={`Delete category ${category.title}`}>Delete</button></>}</li>
     )}</ul>}
     {!shared && <section aria-label="Locations"><h2>Locations</h2>
       {!locations.length ? <p>No locations yet. Stock can use an unspecified location.</p> : <ul>{locations.map(location => <li key={location._id}>
         {location.title} <button onClick={() => setDialog({ kind: 'location', location })} aria-label={`Rename ${location.title}`}>Rename</button>
+        <button onClick={() => setDialog({ kind: 'management', action: { operation: 'delete', kind: 'location', record: location } })} aria-label={`Delete location ${location.title}`}>Delete</button>
       </li>)}</ul>}
     </section>}
     <h2>Items</h2>
@@ -98,12 +102,14 @@ function InventoryContent({ shared }) {
       </li>)}</ul>
       {(!shared || item.effective_role === 'editor') ? <>
         <button onClick={() => setDialog({ kind: 'item', item })} aria-label={`Edit ${item.title}`}>Edit item</button>
+        {!shared && <button onClick={() => setDialog({ kind: 'management', action: { operation: 'delete', kind: 'item', record: item } })} aria-label={`Delete item ${item.title}`}>Delete item</button>}
         {shared && <button onClick={() => setDialog({ kind: 'memberships', item })}>Manage memberships</button>}
       </> : <p>Viewer — read only</p>}
     </article>)}</div>
     {dialog?.kind === 'sharing' && <SharingDialog category={dialog.category} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'memberships' && <MembershipDialog item={dialog.item} categories={categories} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); return refresh(); }} />}
-    {dialog && !['sharing', 'memberships'].includes(dialog.kind) && <InventoryForm shared={shared} key={`${dialog.kind}-${dialog.item?._id || 'new'}`} dialog={dialog} inventory={inventory}
+    {dialog?.kind === 'management' && <InventoryManagement action={dialog.action} categories={categories} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); return refresh(); }} />}
+    {dialog && !['sharing', 'memberships', 'management'].includes(dialog.kind) && <InventoryForm shared={shared} key={`${dialog.kind}-${dialog.item?._id || 'new'}`} dialog={dialog} inventory={inventory}
       onClose={() => setDialog(null)} onSaved={() => { setDialog(null); return refresh(); }} refresh={refresh} />}
   </section>;
 }

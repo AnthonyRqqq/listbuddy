@@ -28,6 +28,7 @@ schema.add({
   ],
 });
 
+schema.plugin(require('../utils/inventoryTransaction').sessionPlugin);
 schema.pre('validate', async function () {
   if (this.category_ids === undefined) return;
   if (!this.primary_user) throw new Error('Item membership requires an owner.');

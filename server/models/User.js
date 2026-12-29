@@ -5,6 +5,7 @@ const bcrypt = require("bcrypt");
 // One user account per email
 // Items and categories linked to user record
 const schema = new Schema({
+  inventory_revision: { type: Number, default: 0 },
   email: {
     type: String,
     required: true,
@@ -36,6 +37,7 @@ const schema = new Schema({
   ],
 });
 
+schema.plugin(require('../utils/inventoryTransaction').sessionPlugin);
 // For encrypting password
 schema.pre("save", async function (next) {
   if (this.isNew || this.isModified("password")) {

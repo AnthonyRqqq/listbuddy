@@ -13,7 +13,7 @@ async function myInventory(_, args, context) {
   const categoryIds = new Set(canonicalCategories.map(category => String(category._id)));
   const locationIds = new Set(locations.map(location => String(location._id)));
   return {
-    categories: canonicalCategories.map(category => ({ _id: category._id, title: category.title, parent_category_id: categoryIds.has(String(category.parent_category)) ? category.parent_category : null })),
+    categories: canonicalCategories.map(category => ({ _id: category._id, title: category.title, version: category.__v ?? 0, parent_category_id: categoryIds.has(String(category.parent_category)) ? category.parent_category : null })),
     items: canonicalItems.map(item => ({
       _id: item._id, title: item.title, version: item.__v ?? 0,
       category_ids: item.category_ids.filter(id => categoryIds.has(String(id))),

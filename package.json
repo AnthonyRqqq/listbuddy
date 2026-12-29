@@ -8,6 +8,7 @@
     "lint": "npm --prefix client run lint",
     "test": "npm --prefix server test",
     "test:e2e": "node scripts/smoke.cjs",
+    "test:e2e:local": "node scripts/local-smoke.cjs",
     "verify:fresh": "node scripts/verify-fresh.cjs",
     "check": "npm run lint && npm test && npm run build",
     "seed": "npm --prefix server run seed"
@@ -16,6 +17,7 @@
     "concurrently": "^9.2.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1"
+    "@playwright/test": "^1.64.1",
+    "mongodb-memory-server": "^12.1.0"
   }
 }

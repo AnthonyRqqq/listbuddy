@@ -1,6 +1,6 @@
 # Inventory model: milestone 2
 
-Status: canonical inventory, inherited sharing, owner/editor/viewer UI, exact filtered totals, and versioned location renaming are implemented. Hierarchy moves, explicit deletions, transaction coordination, and executable migration remain follow-on work. No migration has run against existing inventory.
+Status: canonical inventory, sharing, owner/editor/viewer UI, exact totals, location management, hierarchy moves, and guarded deletion are implemented. Inventory mutations now use per-owner transactions. Executable migration and release preparation remain open. No migration has run against existing inventory.
 
 ## Additive category and membership model
 
@@ -12,7 +12,7 @@ GraphQL adds `Category.parent_category_id`, `child_categories`, `member_items`, 
 
 The generic create API rejects canonical stock/relationship fields both in record data and additional relationship updates, including dotted paths. Legacy relationship updates only permit push/pull on the existing UI's User items/categories and Category items/subcategory fields, require ownership, and reject canonical category targets. Legacy inventory creation derives its owner from the verified token; generic account creation is disabled in favor of signup. Generic update now explicitly rejects requests rather than silently doing nothing.
 
-Canonical categories and items, plus all locations, cannot be deleted through the generic delete operation. Legacy category deletion also checks canonical references. This intentionally blocks deletion until explicit operations with concurrency protection are available. Model validation alone cannot serialize two simultaneous category moves; no public move operation is exposed yet. New category creation only links a new node beneath existing ancestors, and those ancestors cannot be publicly moved or deleted.
+Canonical categories/items and locations cannot be deleted through the generic operation; explicit owner-only management mutations perform the checks described below. Legacy writes and new management writes participate in the same transaction protocol. Model validation alone is not a concurrency guarantee.
 
 `server/fixtures/inventory.js` creates three category levels and a stock item linked at both the root and leaf. The smoke runner reads both memberships through GraphQL and confirms exact, deduplicated mixed-unit totals. Backend tests also exercise 40 levels, invalid ancestors, duplicates, and legacy compatibility.
 
@@ -43,20 +43,33 @@ Requests use `Authorization: Bearer <token>`. Tokens are HS256, expire after two
 
 Each stock input has `quantity: String!`, optional `location_id`, and optional `unit`. Empty arrays explicitly remove memberships/stock; omitting arrays is rejected. Removing a membership retains the item and its remaining memberships. Replacement assigns fresh stock entry IDs; callers must refresh the returned item instead of preserving entry IDs across replacements.
 
-`Item.version` exposes Mongoose's version counter. Replacement loads and validates the proposed document, then updates using one atomic `_id`/owner/version filter and increments the version. A stale or losing simultaneous edit returns GraphQL code `CONFLICT` with a reload instruction. No partial title/membership/stock update is committed on conflict. This protects against these public writes, not arbitrary external database writes. Relationship existence remains stable because public category moves and canonical/location deletions are blocked; add equivalent transaction/serialization safeguards before enabling those operations.
+`Item.version` exposes Mongoose's version counter. Replacement validates the proposed document and updates with an atomic `_id`/owner/version filter, incrementing the version. Stale writes return `CONFLICT`. The enclosing transaction also serializes reference checks with category/location deletion; no partial content or membership update commits on failure. External raw database writes remain outside these guarantees.
 
 The original inventory mutations serve owners. Additional sharing operations below support editors without exposing hidden relationships. Legacy read/write entry points enforce verified ownership, nested relationship results are re-queried with ownership filters, and raw foreign membership/parent/location IDs are suppressed. Untyped legacy sharing lists do not authorize access. Generic create uses explicit field allowlists; it no longer accepts a category ID as a location. This remains a development prototype pending the release checklist.
 
 ## Sharing and collaborator operations
 
-Canonical categories hold explicit `grants` with unique recipients as maintained by the share API, each with role `viewer` or `editor`. The strongest direct/ancestor role wins; item access takes the strongest role through same-owner category memberships. Invalid ancestor chains fail closed for collaborators. Legacy inventory remains owner-only until reviewed migration. Permissions are recomputed per request; an already-authorized in-flight write may finish after revocation.
+Canonical categories hold explicit `grants` with unique recipients as maintained by the share API, each with role `viewer` or `editor`. The strongest direct/ancestor role wins; item access takes the strongest role through same-owner category memberships. Invalid ancestor chains fail closed for collaborators. Legacy inventory remains owner-only until reviewed migration. Mutation permissions are evaluated inside the owner's transaction after acquiring its write-conflict lock. An edit ordered before revocation may commit; an edit ordered after revocation is rejected.
 
 - `setCategoryShare(categoryId, email, role)` and `removeCategoryShare(categoryId, userId)` require category ownership. Recipients must already be registered. Email matching uses the trimmed stored address; no emails are sent. Grant changes use category-version compare-and-set with bounded retries.
 - `categoryShares(categoryId)` exposes direct recipient IDs/emails/roles only to the owner. A removed direct grant does not cancel inherited access.
 - `sharedInventory` returns only other owners' accessible canonical categories/items, effective roles, filtered parent/membership IDs, deduplicated totals, and locations referenced by accessible stock. Private ancestor names, unrelated locations, legacy data, and grant recipient lists are absent.
 - `updateItemContents(id, expected_version, input)` lets owners/editors change title and stock while preserving all memberships, including hidden ones. Editors may use only exposed locations belonging to the item owner. Version conflicts use `CONFLICT`.
 - `setItemCategoryMembership(id, categoryId, linked, expected_version)` requires editor-or-owner access to both the item and category and enforces a common owner. It changes only that membership and retains the item. Removing the last access path removes the item from the collaborator's next snapshot.
-- `renameInventoryLocation(id, expected_version, title)` requires location ownership and uses an atomic version check. It changes the reusable location title without changing any stock reference. Location deletion remains blocked.
+- `renameInventoryLocation(id, expected_version, title)` requires location ownership and uses an atomic version check. It changes the reusable location title without changing any stock reference.
+
+## Transaction-coordinated management
+
+Every GraphQL inventory mutation, including generic legacy creation/deletion and sharing, runs in `inventoryTransaction`. Signup/login and the rejected generic update operation do not need this wrapper. The first transaction operation increments the inventory owner's `User.inventory_revision`, establishing a shared MongoDB write-conflict point. Editor operations resolve the immutable target owner before opening the transaction, then re-read the item and recheck permission inside it. Transactions use snapshot reads and majority writes; the driver retries transient conflicts.
+
+The `sessionPlugin` is installed on all models before compilation. AsyncLocalStorage carries the session into queries, saves, and validation lookups; the session is cleared and ended afterwards. No parallel database operations run inside these mutation transactions. New bulk/raw/aggregate writers must explicitly participate rather than assuming the plugin covers them. Direct seed/admin/model writes outside the GraphQL boundary are not protected by this protocol.
+
+- `moveInventoryCategory(id, parent_category_id, expected_version)` validates same-owner canonical ancestry and cycles inside the transaction. The UI excludes descendants as destinations and explains that inherited permissions change.
+- `deleteInventoryCategory(id, expected_version)` requires a canonical empty category. Children, memberships, and unresolved legacy array references block deletion. Its grants disappear with it.
+- `deleteInventoryLocation(id, expected_version)` rejects canonical stock and legacy location/related-location references before deletion.
+- `deleteInventoryItem(id, expected_version)` requires ownership and canonical stock/membership arrays. It removes the item and stock, cleans owned category/user/related-item backlinks, and preserves notes as separate records. Malformed cross-owner legacy backlinks block deletion for migration review.
+
+All management operations check the expected version. The UI requires an explicit permanent-deletion confirmation. MongoDB replica-set or sharded-cluster transaction support is required for inventory writes; standalone deployments receive `CONFIGURATION_ERROR` with no fallback. The local smoke runner tests both real transaction concurrency/rollback and standalone rejection.
 
 Shared inventory uses dedicated view types rather than the legacy graph. Legacy `categoryById`/`itemById` remain owner-only; collaborators use `sharedInventory`. Mutation results for collaborator writes contain only ID/version. No permission grants are cached between requests. Snapshot loading currently scales with inventories owned by grantors, so pagination/query optimization remains future work.
 
@@ -74,7 +87,7 @@ On a conflict, the form retains the unsaved draft and blocks resubmission until 
 
 - Add concurrency protection for hierarchy edits and deletion guards before public relationship mutations.
 - Migrate legacy category/item arrays into the implemented canonical parent and membership fields after a reviewed report and rehearsal.
-- Add transaction-safe category moves and canonical deletion, plus remaining location management; complete full keyboard/mobile acceptance coverage.
+- Complete full keyboard/mobile acceptance coverage and remove generic compatibility writes after explicit replacements are ready.
 - Remove the earlier-list interface only after reviewed migration and compatibility verification.
 
 ## Migration requirements (no executable migration yet)
@@ -87,4 +100,4 @@ On a conflict, the form retains the unsaved draft and blocks resubmission until 
 6. Rehearse on a disposable copy; verify record counts, ownership, per-unit totals, references, and representative queries. Keep old fields during the compatibility period. Migration must be idempotent: never overwrite already-migrated stock or duplicate entries on rerun.
 7. Apply only after the report is resolved, with writes paused or a documented concurrency strategy. Record migrated IDs/version and pre-change values. Rollback must restore those values without erasing stock edits made after migration; if writes resumed, reconcile rather than blindly restoring.
 
-Document validation provides data integrity; verified identity, ownership rules, and inherited sharing checks protect the implemented API operations. Transaction-coordinated moves/deletions and release validation remain pending.
+Document validation, verified identity, inherited access checks, and per-owner transactions protect the implemented API operations. Migration and release validation remain pending.

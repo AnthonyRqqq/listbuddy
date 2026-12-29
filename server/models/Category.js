@@ -27,6 +27,7 @@ schema.add({
   ],
 });
 
+schema.plugin(require('../utils/inventoryTransaction').sessionPlugin);
 schema.pre('validate', async function () {
   if (this.parent_category === undefined) return;
   if (!this.primary_user) throw new Error('Category hierarchy requires an owner.');

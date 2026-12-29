@@ -71,6 +71,7 @@ async function run() {
   console.log('PASS: persisted nested categories, shared membership, deduplicated mixed-unit totals, cycle and owner checks');
   await require('./inventory-smoke.cjs')(`http://127.0.0.1:${app.listener.address().port}/graphql`, seeded.user, otherUser);
   const sharingFixtures = await require('./sharing-smoke.cjs')(`http://127.0.0.1:${app.listener.address().port}/graphql`);
+  await require('./management-smoke.cjs')(`http://127.0.0.1:${app.listener.address().port}/graphql`);
   await require('./access-smoke.cjs')(`http://127.0.0.1:${app.listener.address().port}/graphql`, seeded.user, otherUser);
 
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome', headless: true });

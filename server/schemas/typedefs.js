@@ -108,6 +108,7 @@ type OwnedInventory {
 }
 
 type InventoryCategoryView {
+    version: Int
     effective_role: String
     _id: ID!
     title: String!
@@ -131,6 +132,10 @@ type InventoryItemView {
 }
 
 type Mutation {
+    moveInventoryCategory(id: ID!, parent_category_id: ID, expected_version: Int!): Boolean!
+    deleteInventoryCategory(id: ID!, expected_version: Int!): ID!
+    deleteInventoryLocation(id: ID!, expected_version: Int!): ID!
+    deleteInventoryItem(id: ID!, expected_version: Int!): ID!
     renameInventoryLocation(id: ID!, expected_version: Int!, title: String!): Location!
     setCategoryShare(categoryId: ID!, email: String!, role: ShareRole!): Boolean!
     removeCategoryShare(categoryId: ID!, userId: ID!): Boolean!
