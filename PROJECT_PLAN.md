@@ -75,7 +75,7 @@ Implemented model: Decimal128 stock, decimal-string GraphQL reads/writes, exact 
 
 Verification at this checkpoint: 14 backend tests, frontend lint, and production build pass (existing bundle-size warning). `npm.cmd run test:e2e` passes owner-isolated snapshots, legacy exclusion, typed writes, decimal precision, concurrency rejection, and both earlier/new browser workflows. New browser coverage includes nested category creation, two locations, multiple membership, exact mixed-unit totals, reload persistence, stale-draft recovery, unlinking, empty stock, and a 390px viewport. The runner removes only its randomly named database. No preserved inventory was read or changed. The previous checkpoint configured a private ignored local `JWT_SECRET`.
 
-Next session: continue from the transaction/management checkpoint at the end of this plan. Finish keyboard/mobile acceptance, then replace generic compatibility writes and build migration reporting/rehearsal tools. Preserve the transaction coordinator for every inventory writer. Migration tooling remains separate from authorization to inspect/apply changes to preserved inventory.
+Next session: continue from the migration/release checkpoint at the end of this plan. Upgrade the server dependency families and rerun the local checks, then address the remaining operational release gates. Preserve the transaction coordinator for every inventory writer. Migration tooling remains separate from authorization to inspect/apply changes to preserved inventory.
 
 Completion criteria: fixtures demonstrate nested categories, shared item membership, and stock across locations with mixed units without duplicate counting.
 
@@ -108,8 +108,8 @@ Dependencies: milestones 2 and 3.
 - [x] Block category deletion until children and item memberships have been moved or removed.
 - [x] Block location deletion while stock entries or legacy records reference it.
 - [x] Serialize inventory writes, sharing, moves and deletion per owner using MongoDB transactions and a shared revision write.
-- [ ] Add clear loading, empty, validation, permission-denied, and failure states.
-- [ ] Support usable layouts and keyboard interaction on desktop and mobile browsers.
+- [x] Add clear loading, empty, validation, permission-denied, and failure states.
+- [x] Support usable layouts and keyboard interaction on desktop and mobile browsers.
 
 Completion criteria: an owner and collaborator can perform the agreed workflows end to end without database manipulation.
 
@@ -117,23 +117,23 @@ Completion criteria: an owner and collaborator can perform the agreed workflows 
 
 Dependencies: milestones 1–4. Introduce explicit API operations alongside the workflows that need them; complete removal of unrestricted operations here.
 
-- [ ] Replace unrestricted generic record operations with explicit, validated GraphQL operations for inventory and sharing workflows.
-- [ ] Validate quantities, units, relationships, and allowed changes on the server.
+- [x] Replace unrestricted generic record operations with explicit, validated GraphQL operations for inventory and sharing workflows.
+- [x] Validate quantities, units, relationships, and allowed changes on the server.
 - [x] Prevent stale stock edits from silently overwriting newer changes through typed item writes, with explicit frontend conflict/reload handling.
-- [ ] Implement an idempotent migration report and disposable-copy rehearsal; do not inspect or migrate preserved inventory without the separately authorized data phase.
-- [ ] Test migrations against disposable copies before applying them to preserved data.
-- [ ] Document deployment configuration, backup/restore, and rollback procedures.
+- [x] Implement an idempotent migration report and disposable-copy rehearsal; do not inspect or migrate preserved inventory without the separately authorized data phase.
+- [x] Test migrations against disposable copies before applying them to preserved data.
+- [x] Document deployment configuration, backup/restore, and rollback procedures.
 - [ ] Run a release checklist covering account access, inventory editing, sharing, responsive behavior, and error handling.
 
 Completion criteria: acceptance tests pass, and deployment and recovery procedures are documented.
 
 ## API and data compatibility checklist
 
-- [ ] Replace client-selected table names and unrestricted JSON writes with explicit inventory and sharing inputs and operations.
+- [x] Replace client-selected table names and unrestricted JSON writes with explicit inventory and sharing inputs and operations.
 - [x] Remove reliance on supplied user IDs for authorization; use verified request identity.
 - [ ] Replace the single item quantity/location interface with stock entries and decimal-string quantities.
 - [x] Expose category hierarchy, multiple item memberships, and effective access without leaking inaccessible relationships.
-- [ ] Update frontend queries, mutations, forms, and cache handling alongside backend interface changes.
+- [x] Update frontend queries, mutations, forms, and cache handling alongside backend interface changes.
 - [ ] Inventory existing data and define migration/rollback steps before applying schema changes to preserved records.
 
 ## Acceptance tests
@@ -147,7 +147,7 @@ Completion criteria: acceptance tests pass, and deployment and recovery procedur
 - [x] Unlinking preserves an item and its other memberships; permanent deletion follows owner permissions.
 - [x] Category and location deletion respect referenced data, including concurrent linking/stock writes.
 - [x] Concurrent stock edits through the typed API cannot silently overwrite newer changes.
-- [ ] Owner, editor, and viewer workflows work in desktop and mobile browser layouts.
+- [x] Owner, editor, and viewer workflows work in desktop and mobile browser layouts.
 
 ## Implementation defaults
 
@@ -219,3 +219,29 @@ Implemented a per-owner revision lock in MongoDB transactions for all inventory 
 Verification: 22 backend/helper tests, lint and build pass. The configured Atlas cluster was unreachable both inside and outside the sandbox, so added npm run test:e2e:local with a disposable real MongoDB replica set and a separate standalone rejection check. The full local suite passes: rollback of newly created referenced records and revision writes, opposing moves, link/delete and stock/location-delete races, revocation/edit ordering, owner management UI, and existing owner/editor/viewer workflows. Servers/databases are cleaned up. The root dependency audit is clean after compatible lodash/shell-quote updates; this is not a full server/client dependency audit.
 
 Next: finish keyboard/mobile acceptance and generic API replacement, then implement migration reporting, disposable-copy rehearsal, and release documentation. All future reference writers must use the transaction coordinator; direct raw/bulk/admin operations are outside its guarantees. Production/local development inventory writes now require a replica set or sharded cluster. The live Atlas connectivity issue remains unresolved, but local verification no longer depends on it. Stop at this tested transaction boundary before opening migration work.
+
+
+### Typed compatibility and keyboard checkpoint (2026-12-29)
+
+Removed generic record mutations, unrestricted JSON inputs, and resolverlib. Earlier lists now use explicit create/delete category/item operations, deriving ownership from verified sessions. Writes share the inventory transaction coordinator. Creation validates names and bounded whole quantities; deletion protects canonical/partial records, nonempty lists and foreign references, and cleans owned backlinks. Added API regressions for authentication, ownership, canonical guards, invalid input, removed schema fields and reference cleanup. Existing earlier-list UI now uses these typed operations with labelled inputs, inline errors, retained drafts and duplicate-submit protection. Removed unused edit/expand buttons that had no behavior.
+
+Completed milestone 4 acceptance for the implemented workflows in Chrome, including 390px responsive layouts for owner/editor/viewer. Added desktop/mobile keyboard dialog focus containment, Escape focus restoration, keyboard creation and confirmed deletion. Fixed focus restoration when conditionally rendered inventory dialogs unmount. Added failed initial-load retry and failed conflict-reload draft retention checks, alongside existing validation, empty-state, stale-write and revoked-permission coverage. Native mobile browsers and screen-reader audits are not covered by the viewport checks.
+
+Verification: 22 backend/helper tests, frontend lint, production build, and local replica-set/standalone API/browser smoke suite. The existing production bundle-size warning remains. The browser suite serves client/dist, so rebuild before running it after client changes. No preserved inventory, deployment, Git credentials or remote state was changed.
+
+Next concrete step: implement deterministic, read-only migration reporting over supplied snapshots/synthetic fixtures, flagging ambiguous ownership, malformed location references, cycles/multiple parents, duplicate memberships, partial canonical records, sharing and quantity conversion decisions. Then implement an idempotent apply/rehearsal path restricted to disposable copies, verify repeat runs and rollback, and document deployment/backup/restore/release checks. Do not begin inspecting or migrating preserved inventory without the separately authorized data phase. Atlas connectivity and the previously reported Git authentication failure remain external blockers for live verification/push; local work does not depend on either.
+
+
+### Migration and release checkpoint (2026-12-29)
+
+Implemented deterministic read-only JSON snapshot reporting and copy-only apply/rollback helpers. Reports validate owners/references, category cycles/multiple parents, malformed locations (including Category IDs), partial canonical records, sharing ambiguity, versions, dates and stock. Safe nonnegative integer quantities convert automatically; other legacy values require an exact decimal decision with a review reason. Valid memberships are deduplicated, canonical data is preserved, legacy fields remain, and migrated versions increment. Blocking issues suppress all changes. Fingerprints and recomputed plans reject stale/edited reports; rollback refuses any subsequent edits.
+
+Added migration:report and migration:rehearse commands. The latter starts its own temporary MongoDB replica set, accepts no target URI/database, imports only an explicitly supplied snapshot or synthetic fixture, and validates BSON persistence, injected transaction rollback, exact per-owner totals, a no-op rerun, real model validation, owner GraphQL views and exact before-image restoration. The two-owner fixture mixes legacy nesting/membership/zero stock with canonical mixed-unit Decimal128 values and sharing. This is a small offline rehearsal, not a production apply tool or preserved-data authorization. No live exporter, durable migration journal, maintenance lock, batching, or production recovery command exists yet.
+
+Added docs/MIGRATION.md, docs/DEPLOYMENT.md and docs/RELEASE_CHECKLIST.md. Backup/restore and deployment procedures are documented but have not been executed on preserved data or a target deployment. Local release checks pass; overall milestone 5 remains open because dependency and operational gates are unresolved.
+
+Applied compatible server/client dependency updates without forced major upgrades. Client audit fell from 18 findings to zero. Server production audit fell from 23 findings to 10 (3 critical, 6 high, 1 moderate); including development dependencies, 13 remain (3 critical, 9 high, 1 moderate). Remaining chains include Apollo Server/GraphQL Tools/uuid, MongoDB/Mongoose, bcrypt/node-pre-gyp/tar and development nodemon/notifier/semver. These remain release blockers; do not label the application production-ready.
+
+Verification after dependency updates: all 27 backend/helper tests, frontend lint, production build, mixed-inventory migration rehearsal, and the complete local replica-set/browser/standalone suite pass. The existing bundle-size warning remains. All temporary MongoDB processes completed cleanup. Prior working changes were retained; no remote Git operation, deployment, preserved inventory inspection, backup or migration occurred.
+
+Next concrete step: review major upgrades for Apollo Server (including Express integration), MongoDB/Mongoose (including middleware/session and transaction behavior), bcrypt native packaging and development dependencies. Refresh advisory/runtime requirements first, update one compatible family at a time, and rerun unit tests, migration rehearsal and full local browser/transaction checks before proceeding. Then execute the target-platform install, operational hardening, backup/restore and staging release checklist within the appropriate authorization. Preserve the offline migration safety boundary; do not adapt its temporary-URI runner into a live migration shortcut.

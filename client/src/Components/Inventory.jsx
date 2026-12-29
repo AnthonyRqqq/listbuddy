@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { useApolloClient, useQuery } from '@apollo/client/react';
-import { Dialog } from 'primereact/dialog';
+import Dialog from './InventoryDialog';
 import { Link, useSearchParams } from 'react-router-dom';
 import Auth from '../lib/auth';
 import { INVENTORY, SHARED_INVENTORY, UPDATE_CONTENTS, CREATE_CATEGORY, CREATE_LOCATION, RENAME_LOCATION, CREATE_ITEM, REPLACE_ITEM, categoryPath } from '../lib/inventory';
@@ -51,7 +51,7 @@ function InventoryContent({ shared }) {
   const view = filteredInventory(items, categories, { search, category: filter, location: locationFilter });
   const visible = view.items;
   return <section className="inventory">
-    <h1>{shared ? 'Shared inventory' : 'My inventory'}</h1>
+    <h1 data-inventory-heading tabIndex={-1}>{shared ? 'Shared inventory' : 'My inventory'}</h1>
     {(error || refreshError) && <p role="alert">{refreshError || 'Could not refresh inventory.'} <button onClick={refresh}>Retry</button></p>}
     <div className="inventory-actions">
       {!shared && <><button onClick={() => setDialog({ kind: 'category' })}>Create category</button>
@@ -154,12 +154,15 @@ function InventoryForm({ dialog, inventory, onClose, onSaved, refresh, shared })
   }
   async function reloadLatest() {
     setBusy(true);
+    try {
     const result = await refresh();
     const latest = dialog.location ? result?.data?.myInventory.locations.find(location => location._id === dialog.location._id)
       : result?.data?.myInventory.items.find(item => item._id === dialog.item._id);
     if (latest) { setDraft(draftFor(latest)); setVersion(latest.version); setConflict(false); setError(''); }
-    else setError('Could not reload this item. Your draft is still here.');
-    setBusy(false);
+    else setError(`Could not reload this ${dialog.kind}. Your draft is still here.`);
+    } catch (failure) {
+      setError(`Could not reload. Your draft is still here. ${failure.message}`);
+    } finally { setBusy(false); }
   }
   return <Dialog visible header={heading} onHide={() => { if (!busy) onClose(); }} style={{ width: 'min(48rem, 95vw)' }}>
     <form onSubmit={submit} className="inventory-form">

@@ -97,9 +97,17 @@ async function run() {
   await page.getByRole('dialog').locator('input[name="Name"]').fill('Smoke inventory');
   await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
   await page.getByRole('heading', { name: 'Smoke inventory' }).waitFor();
-  await page.locator('button:has(.pi-plus)').click();
+  await page.getByRole('button', { name: 'Delete Smoke inventory', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Nevermind', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Create Item', exact: true }).focus();
+  await page.keyboard.press('Enter');
   await page.getByRole('dialog').locator('input[name="Name"]').fill('Smoke washers');
-  await page.getByRole('dialog').locator('input[name="Quantity"]').fill('7');
+  await page.getByRole('dialog').getByLabel('Quantity').fill('-1');
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
+  await page.getByRole('dialog').getByRole('alert').waitFor();
+  assert.equal(await page.getByRole('dialog').getByLabel('Name').inputValue(), 'Smoke washers');
+  await page.getByRole('dialog').getByLabel('Quantity').fill('7');
   await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
   await page.getByText('Smoke washers', { exact: true }).waitFor();
   await page.reload();
@@ -108,6 +116,11 @@ async function run() {
   const item = await Item.findOne({ primary_user: user._id, title: 'Smoke washers' });
   assert.equal(item.quantity, 7);
   console.log('PASS: rejected login, signup/login, category/item creation, and reload persistence');
+  await page.getByRole('button', { name: 'Delete Smoke inventory', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
+  await page.getByRole('dialog').getByRole('alert').filter({ hasText: 'Remove all items' }).waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Nevermind', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
 
   await page.locator('button:has(.pi-trash)').last().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();

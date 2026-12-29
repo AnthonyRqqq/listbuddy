@@ -2,7 +2,7 @@ import { Button } from "primereact/button";
 import ActionDialog from "./ActionButtons/ActionDialog";
 import { useState } from "react";
 import { useMutation } from "@apollo/client/react";
-import { CREATE_RECORD } from "../lib/mutations";
+import { CREATE_LEGACY_CATEGORY } from "../lib/mutations";
 import { useEffect } from "react";
 import Auth from "../lib/auth";
 import { useInventoryQuery } from "../lib/util";
@@ -19,7 +19,7 @@ export default function List() {
     showItemList: false,
   });
 
-  const [createRecord] = useMutation(CREATE_RECORD);
+  const [createRecord] = useMutation(CREATE_LEGACY_CATEGORY);
 
   const fields = {
     title: {
@@ -99,8 +99,7 @@ export default function List() {
         })}
 
       <Button
-        onClick={(e) => {
-          e.target.blur();
+        onClick={() => {
           setShow((prev) => ({ ...prev, showCreateList: true }));
         }}
       >

@@ -1,8 +1,7 @@
 import { Button } from "primereact/button";
 import { InputText } from "primereact/inputtext";
 import { Dialog } from "primereact/dialog";
-import { useState } from "react";
-import Auth from "../../lib/auth";
+import { useId, useState } from "react";
 
 export default function FormDialog({
   onHide = () => {},
@@ -15,8 +14,11 @@ export default function FormDialog({
   onSuccess = () => {},
   onError = () => {},
   table,
-  addtlUpdates,
+  categoryId,
 }) {
+  const formId = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [submitData, setSubmitData] = useState(() =>
     Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value ?? ""]))
   );
@@ -24,38 +26,47 @@ export default function FormDialog({
   const handleFormSubmit = async (e) => {
     e.preventDefault();
 
-    let user;
-    if (Auth.loggedIn()) user = Auth.getUser();
-
+    if (busy) return;
+    setBusy(true);
+    setError('');
     try {
+      const variables = { title: submitData.title.trim() };
+      if (!variables.title) throw new Error('Name is required.');
+      if (table === 'Item') {
+        if (!/^\d+$/.test(String(submitData.quantity)) || Number(submitData.quantity) > 2147483647) {
+          throw new Error('Quantity must be a nonnegative whole number up to 2147483647.');
+        }
+        variables.quantity = Number(submitData.quantity);
+        variables.category_id = categoryId;
+      }
       const { data, errors } = await method({
-        variables: {
-          data: submitData,
-          user_id: user?.data._id,
-          table,
-          addtlUpdates,
-        },
+        variables,
       });
       if (errors && errors.length) throw errors[0];
       onSuccess(data);
     } catch (e) {
-      console.error(e);
+      setError(e.message || 'Could not save. Please try again.');
       onError(e);
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <Dialog visible={show} header={title} onShow={onShow} onHide={onHide}>
+    <Dialog visible={show} header={title} onShow={onShow} onHide={() => !busy && onHide()} style={{ maxWidth: '95vw' }}>
       <form onSubmit={handleFormSubmit} className="justify-content-center">
+        {error && <p role="alert">{error}</p>}
         {Object.entries(fields).map(([key, field], idx) => {
           if (field.hidden) return null;
 
           return (
             <div key={key} className="d-flex">
-              <div className="justify-content-center align-self-center pe-2">
+              <label htmlFor={`${formId}-${key}`} className="justify-content-center align-self-center pe-2">
                 {field.label}
-              </div>
+              </label>
               <InputText
+                id={`${formId}-${key}`}
+                disabled={busy}
                 key={idx}
                 name={field.label}
                 value={submitData[key]}
@@ -72,7 +83,7 @@ export default function FormDialog({
         })}
 
         <div className="justify-content-center d-flex">
-          <Button type="submit" className="my-1" rounded>
+          <Button type="submit" disabled={busy} className="my-1" rounded>
             {submitLabel || "Submit"}
           </Button>
         </div>

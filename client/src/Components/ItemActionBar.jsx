@@ -13,9 +13,7 @@ export default function ItemActionBar({ data, listId, refetch }) {
     },
   };
 
-  const addtlUpdates = [
-    { parentTable: "Category", parentId: listId, field: "items" },
-  ];
+
 
   return (
     <ActionBar
@@ -23,7 +21,7 @@ export default function ItemActionBar({ data, listId, refetch }) {
       table="Item"
       refetch={refetch}
       createFields={fields}
-      addtlUpdates={addtlUpdates}
+      categoryId={listId}
       showCreate
       showDelete={false}
       showExpand={false}

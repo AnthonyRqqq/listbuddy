@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
-import { Dialog } from 'primereact/dialog';
+import Dialog from './InventoryDialog';
 import { gql } from '@apollo/client';
 import { categoryPath } from '../lib/inventory';
 

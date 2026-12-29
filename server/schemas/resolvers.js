@@ -1,14 +1,9 @@
 const { signToken, AuthenticationError } = require("../utils/auth");
-const bcrypt = require("bcrypt");
-const { Category, Item, Location, Note, User } = require("../models");
+const { Category, Item, User } = require("../models");
 const { quantityString, stockTotals } = require('../utils/quantities');
 const { requireOwner, mutations: inventoryMutations, myInventory } = require('../utils/inventory');
 const sharing = require('../utils/sharing');
-const {
-  checkData,
-  handleRelationalDelete,
-  handleRelationalUpdates,
-} = require("../utils/resolverlib.js");
+
 
 const resolvers = {
   Category: {
@@ -109,85 +104,7 @@ const resolvers = {
       }
     },
 
-    deleteRecord: async (
-      __,
-      { user_id, table, recordId, addtlDelete = [] }, context
-    ) => {
-      const owner = await requireOwner(context);
-      if (String(user_id) !== owner) throw AuthenticationError;
-      const Model = await checkData({
-        userId: user_id,
-        userIdRequired: true,
-        primaryUserRequired: true,
-        table,
-        recordId,
-      });
-
-      addtlDelete = [...addtlDelete, { columnId: "notes", table: "Note" }];
-      const recordData = await Model.findOne({ _id: recordId, primary_user: owner });
-      if (!recordData) throw new Error('Record not found in your inventory.');
-      if (table === 'Location' || recordData.parent_category !== undefined ||
-          recordData.category_ids !== undefined || recordData.stock_entries !== undefined) {
-        throw new Error('Canonical inventory deletion requires an explicit operation.');
-      }
-      if (table === 'Category' && (await Category.exists({ parent_category: recordId }) ||
-          await Item.exists({ category_ids: recordId }))) throw new Error('Category is still referenced.');
-      await handleRelationalDelete({
-        recordData,
-        relationalDelete: addtlDelete,
-      });
-
-      await Model.findByIdAndDelete(recordId);
-
-      return recordId;
-    },
-
-    createRecord: async (__, { user_id, table, data, addtlUpdates = [] }, context) => {
-      const canonicalFields = ['parent_category', 'category_ids', 'stock_entries'];
-      const isCanonicalField = field => canonicalFields.includes(String(field).split('.')[0]);
-      if (Object.keys(data).some(isCanonicalField) ||
-          addtlUpdates.some(update => isCanonicalField(update.field))) {
-        throw new Error('Canonical inventory relationships are not writable through the legacy record API.');
-      }
-      const owner = await requireOwner(context);
-      if (user_id && String(user_id) !== owner) throw AuthenticationError;
-      if (!['Category', 'Item', 'Location', 'Note'].includes(table)) throw new Error('Use the explicit account operations.');
-      const allowed = { Category: ['title'], Item: ['title', 'quantity', 'location'], Location: ['title'], Note: ['title', 'text'] };
-      if (Object.keys(data).some(field => !allowed[table].includes(field))) {
-        throw new Error('Unsupported legacy record field.');
-      }
-      if (data.location && !await Location.exists({ _id: data.location, primary_user: owner })) {
-        throw new Error('Location not found in your inventory.');
-      }
-      // Legacy relational writes are limited to the existing UI's link operations.
-      for (const update of addtlUpdates) {
-        const { parentTable, parentId, field, action = 'push' } = update;
-        if (!['push', 'pull'].includes(action) ||
-            !((parentTable === 'User' && ['items', 'categories'].includes(field)) ||
-              (parentTable === 'Category' && ['items', 'subcategory'].includes(field)))) {
-          throw new Error('Unsupported legacy relationship update.');
-        }
-        const parent = parentTable === 'User' ? await User.findById(parentId) : await Category.findById(parentId);
-        if (!parent || (parentTable === 'User' ? String(parent._id) : String(parent.primary_user)) !== owner ||
-            parent.parent_category !== undefined) throw new Error('Invalid legacy relationship target.');
-      }
-      const Model = await checkData({ table });
-
-      data = { ...data, primary_user: owner };
-
-      const newRecord = await Model.create({ ...data });
-      await handleRelationalUpdates({
-          relationalUpdates: addtlUpdates,
-          recordData: newRecord,
-      });
-
-      return newRecord;
-    },
-
-    updateRecord: async (__, args, context) => {
-      await requireOwner(context);
-      throw new Error('Generic updates are unavailable. Use an explicit inventory operation.');
-    },
+    ...require('../utils/legacyMutations').mutations,
   },
 };
 
@@ -218,7 +135,7 @@ resolvers.Query.allCategories = async (_, { user_id }, context) => {
 require('../utils/legacyAccess').installLegacyAccess(resolvers);
 const { transactional } = require('../utils/inventoryTransaction');
 for (const name of Object.keys(resolvers.Mutation)) {
-  if (!['login', 'createUser', 'updateRecord'].includes(name)) {
+  if (!['login', 'createUser'].includes(name)) {
     resolvers.Mutation[name] = transactional(name, resolvers.Mutation[name]);
   }
 }

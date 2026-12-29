@@ -40,20 +40,19 @@ export const CREATE_USER = gql`
   }
 `;
 
-export const DELETE_RECORD = gql`
-  mutation deleteRecord($user_id: ID!, $table: String!, $recordId: ID!) {
-    deleteRecord(user_id: $user_id, table: $table, recordId: $recordId)
+export const CREATE_LEGACY_CATEGORY = gql`
+  mutation createLegacyCategory($title: String!) {
+    createLegacyCategory(title: $title) { _id title }
   }
 `;
-
-export const CREATE_RECORD = gql`
-  mutation createRecord($user_id: ID, $table: String!, $data: JSON!, $addtlUpdates: JSON) {
-  createRecord(user_id: $user_id, table: $table, data: $data, addtlUpdates: $addtlUpdates)
+export const CREATE_LEGACY_ITEM = gql`
+  mutation createLegacyItem($title: String!, $quantity: Int!, $category_id: ID!) {
+    createLegacyItem(title: $title, quantity: $quantity, category_id: $category_id) { _id title quantity }
   }
-`
-
-export const UPDATE_RECORD = gql`
-  mutation updateRecord($user_id: ID!, $table: String!, $data: JSON!) {
-    updateRecord(user_id: $user_id, table: $table, data: $data)
-  }
-`
+`;
+export const DELETE_LEGACY_CATEGORY = gql`
+  mutation deleteLegacyCategory($id: ID!) { deleteLegacyCategory(id: $id) }
+`;
+export const DELETE_LEGACY_ITEM = gql`
+  mutation deleteLegacyItem($id: ID!) { deleteLegacyItem(id: $id) }
+`;

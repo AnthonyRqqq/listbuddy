@@ -83,13 +83,12 @@ test('GraphQL reads canonical relationships without reusing legacy arrays', asyn
   } finally { await server.stop(); }
 });
 
-test('legacy canonical write attempts require authentication before database work', async () => {
-  for (const field of ['parent_category', 'category_ids', 'stock_entries', 'category_ids.0', 'stock_entries.0.quantity']) {
-    await assert.rejects(resolvers.Mutation.createRecord(null, {
-      table: 'Item', data: { [field]: [] },
-    }), /authenticate/);
-    await assert.rejects(resolvers.Mutation.createRecord(null, {
-      table: 'Item', data: {}, addtlUpdates: [{ field }],
-    }), /authenticate/);
+test('explicit legacy writes authenticate before database work and generic writes are absent', async () => {
+  for (const name of ['createLegacyCategory', 'createLegacyItem', 'deleteLegacyCategory', 'deleteLegacyItem']) {
+    await assert.rejects(resolvers.Mutation[name](null, {}), /authenticate/);
+  }
+  for (const name of ['createRecord', 'updateRecord', 'deleteRecord']) {
+    assert.equal(resolvers.Mutation[name], undefined);
+    assert.ok(!typeDefs.includes(name));
   }
 });

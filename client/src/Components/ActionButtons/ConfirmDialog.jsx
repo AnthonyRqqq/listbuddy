@@ -1,6 +1,6 @@
 import { Button } from "primereact/button";
 import { Dialog } from "primereact/dialog";
-import Auth from "../../lib/auth";
+import { useState } from "react";
 
 export default function ConfirmDialog({
   onHide = () => {},
@@ -16,27 +16,31 @@ export default function ConfirmDialog({
   onSuccess = () => {},
   onError = () => {},
 }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const handleFormSubmit = async (e) => {
     e.preventDefault();
-
-    let user;
-    if (Auth.loggedIn()) user = Auth.getUser();
-
+    if (busy) return;
+    setBusy(true);
+    setError('');
     try {
       const { data, errors } = await method({
-        variables: { ...variables, user_id: user?.data._id },
+        variables,
       });
 
       if (errors && errors.length) throw errors[0];
       onSuccess(data);
     } catch (e) {
-      console.error(e);
+      setError(e.message || 'Could not delete. Please try again.');
       onError(e);
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <Dialog visible={show} header={title} onShow={onShow} onHide={onHide}>
+    <Dialog visible={show} header={title} onShow={() => { setError(''); onShow(); }} onHide={() => !busy && onHide()} style={{ maxWidth: '95vw' }}>
+      {error && <p role="alert">{error}</p>}
       {confirmText && (
         <div className="justify-content-center d-flex pb-2">
           {typeof confirmText === "function" ? confirmText() : confirmText}
@@ -44,10 +48,10 @@ export default function ConfirmDialog({
       )}
 
       <div className="justify-content-center d-flex">
-        <Button onClick={handleFormSubmit} className="my-1 mx-1" rounded>
+        <Button disabled={busy} onClick={handleFormSubmit} className="my-1 mx-1" rounded>
           {submitLabel || "Submit"}
         </Button>
-        <Button onClick={() => setShow(false)} className="my-1 mx-1" rounded>
+        <Button disabled={busy} onClick={() => setShow(false)} className="my-1 mx-1" rounded>
           {cancelLabel || "Nevermind"}
         </Button>
       </div>

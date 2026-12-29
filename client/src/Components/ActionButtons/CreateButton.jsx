@@ -1,6 +1,6 @@
 import { Button } from "primereact/button";
 import { useMutation } from "@apollo/client/react";
-import { CREATE_RECORD } from "../../lib/mutations";
+import { CREATE_LEGACY_CATEGORY, CREATE_LEGACY_ITEM } from "../../lib/mutations";
 import ActionDialog from "./ActionDialog";
 import { useState } from "react";
 
@@ -9,10 +9,10 @@ export default function CreateButton({
   tableName,
   refetch,
   fields,
-  addtlUpdates
+  categoryId
 }) {
   const [show, setShow] = useState(false);
-  const [createRecord] = useMutation(CREATE_RECORD)
+  const [createRecord] = useMutation(table === "Category" ? CREATE_LEGACY_CATEGORY : CREATE_LEGACY_ITEM)
 
   return (
     <>
@@ -27,15 +27,15 @@ export default function CreateButton({
           fields={fields}
           method={createRecord}
           table={table}
-          addtlUpdates={addtlUpdates}
+          categoryId={categoryId}
         />
       )}
 
       <Button
-        onClick={(e) => {
-          e.target.blur();
+        onClick={() => {
           setShow(true);
         }}
+        aria-label={`Create ${tableName || table}`}
         icon="pi pi-plus"
         rounded
         className="sm-button"

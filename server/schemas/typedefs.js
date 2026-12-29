@@ -10,7 +10,6 @@ const baseFields = `
 
 const typedefs = `
 
-scalar JSON
 
 enum ShareRole { viewer editor }
 type CategoryShare { user_id: ID!, email: String!, role: ShareRole! }
@@ -148,15 +147,11 @@ type Mutation {
     login(email: String!, password: String!): Auth
     createUser(email: String!, password: String!): Auth
 
-    deleteRecord(
-        user_id: ID!
-        table: String!
-        recordId: ID!
-    ): ID
+    createLegacyCategory(title: String!): Category!
+    createLegacyItem(title: String!, quantity: Int!, category_id: ID!): Item!
+    deleteLegacyCategory(id: ID!): ID!
+    deleteLegacyItem(id: ID!): ID!
 
-    createRecord(user_id: ID, table: String!, data: JSON!, addtlUpdates: JSON): JSON
-
-    updateRecord(user_id: ID!, table: String!, data: JSON!): JSON
 }
 `;
 

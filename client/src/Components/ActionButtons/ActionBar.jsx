@@ -7,12 +7,12 @@ export default function ActionBar({
   table,
   refetch,
   createFields,
-  addtlUpdates,
+  categoryId,
   tableName,
   showDelete = true,
   showCreate = false,
-  showEdit = true,
-  showExpand = true,
+  showEdit = false,
+  showExpand = false,
 }) {
 
   return (
@@ -23,7 +23,7 @@ export default function ActionBar({
           fields={createFields}
           tableName={tableName}
           refetch={refetch}
-          addtlUpdates={addtlUpdates}
+          categoryId={categoryId}
         />
       )}
 

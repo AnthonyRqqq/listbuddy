@@ -81,21 +81,33 @@ module.exports = async function inventoryApiSmoke(url, user, otherUser) {
   assert.deepEqual(emptied.stock_entries, []);
   assert.ok(await Item.exists({ _id: item._id }));
 
-  const deletion = 'mutation($owner: ID!, $table: String!, $id: ID!) { deleteRecord(user_id: $owner, table: $table, recordId: $id) }';
-  for (const [table, id] of [['Category', root._id], ['Item', item._id], ['Location', location._id]]) {
-    assert.ok((await request(deletion, { owner: user.id, table, id })).errors);
+  for (const [operation, id] of [['deleteLegacyCategory', root._id], ['deleteLegacyItem', item._id]]) {
+    assert.ok((await request(`mutation($id: ID!) { ${operation}(id: $id) }`, { id })).errors);
   }
-  const forgedLegacy = await request('mutation($owner: ID!) { createRecord(user_id: $owner, table: "Item", data: {title: "Forged"}) }', { owner: otherUser.id });
-  assert.equal(forgedLegacy.errors[0].extensions.code, 'UNAUTHENTICATED');
-  const legacyMutation = 'mutation($data: JSON!, $updates: JSON) { createRecord(table: "Item", data: $data, addtlUpdates: $updates) }';
-  for (const update of [
-    { parentTable: 'Category', parentId: root._id, field: 'items' },
-    { parentTable: 'Category', parentId: root._id, field: 'parent_category', action: 'set', value: child._id },
-    { parentTable: 'Location', parentId: location._id, field: 'primary_user', action: 'set', value: otherUser.id },
-    { parentTable: 'User', parentId: otherUser.id, field: 'items' },
-  ]) assert.ok((await request(legacyMutation, { data: { title: 'Bypass' }, updates: [update] })).errors);
-  assert.equal((await request(legacyMutation, { data: { title: 'Anonymous' } }, '')).errors[0].extensions.code, 'UNAUTHENTICATED');
-  console.log('PASS: authenticated inventory creates, decimal writes, ownership, unlinking, stale/concurrent edit rejection, and legacy deletion guards');
+  const legacyCreate = 'mutation($title: String!, $quantity: Int!, $category: ID!) { createLegacyItem(title: $title, quantity: $quantity, category_id: $category) { _id quantity } }';
+  const legacyInput = { title: 'Compatibility item', quantity: 0, category: legacyCategory.id };
+  assert.equal((await request(legacyCreate, legacyInput, '')).errors[0].extensions.code, 'UNAUTHENTICATED');
+  assert.ok((await request(legacyCreate, legacyInput, `Bearer ${signToken(otherUser)}`)).errors);
+  for (const invalid of [{ category: root._id }, { quantity: -1 }, { quantity: 1.5 }, { title: '  ' }]) {
+    assert.ok((await request(legacyCreate, { ...legacyInput, ...invalid })).errors);
+  }
+  assert.ok((await request('mutation { createLegacyCategory(title: "Forged", user_id: "other") { _id } }')).errors);
+  assert.ok((await request('mutation { createRecord(table: "Item", data: {}) }')).errors);
+  const compat = (await success(legacyCreate, legacyInput)).createLegacyItem;
+  assert.equal(compat.quantity, 0);
+  assert.ok((await User.findById(user.id)).items.some(id => String(id) === compat._id));
+  assert.ok((await Category.findById(legacyCategory.id)).items.some(id => String(id) === compat._id));
+  const deleteList = 'mutation($id: ID!) { deleteLegacyCategory(id: $id) }';
+  const deleteItem = 'mutation($id: ID!) { deleteLegacyItem(id: $id) }';
+  assert.ok((await request(deleteList, { id: legacyCategory.id })).errors);
+  assert.ok((await request(deleteItem, { id: compat._id }, `Bearer ${signToken(otherUser)}`)).errors);
+  await success(deleteItem, { id: compat._id });
+  assert.ok(!(await User.findById(user.id)).items.some(id => String(id) === compat._id));
+  assert.ok(!(await Category.findById(legacyCategory.id)).items.some(id => String(id) === compat._id));
+  const disposable = (await success('mutation { createLegacyCategory(title: "Disposable") { _id } }')).createLegacyCategory;
+  await success(deleteList, { id: disposable._id });
+  assert.ok(!(await User.findById(user.id)).categories.some(id => String(id) === disposable._id));
+  console.log('PASS: typed legacy operations, ownership, canonical guards, nonempty deletion rejection, and backlink cleanup');
   const snapshotQuery = '{ myInventory { categories { _id title } items { _id title stock_totals { quantity unit } } locations { _id title } totals { quantity unit } legacy_item_count legacy_category_count } }';
   assert.equal((await request(snapshotQuery, {}, '')).errors[0].extensions.code, 'UNAUTHENTICATED');
   const own = (await success(snapshotQuery)).myInventory;

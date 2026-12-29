@@ -3,8 +3,14 @@ const { Item } = require('../server/models');
 const { signToken } = require('../server/utils/auth');
 
 module.exports = async function inventoryUiSmoke(page, baseURL, user) {
+  const failInventory = route => route.abort('failed');
+  await page.route('**/graphql', failInventory);
   await page.goto(`${baseURL}/lists`);
+  await page.getByRole('alert').filter({ hasText: 'Could not load inventory' }).waitFor();
+  await page.unroute('**/graphql', failInventory);
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await page.getByText('No items in this view.', { exact: true }).waitFor();
+  await require('./keyboard-smoke.cjs')(page);
   async function create(kind, name, parent) {
     await page.getByRole('button', { name: `Create ${kind}`, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: `Create ${kind}`, exact: true });
@@ -71,6 +77,12 @@ module.exports = async function inventoryUiSmoke(page, baseURL, user) {
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await dialog.getByRole('alert').filter({ hasText: 'changed elsewhere' }).waitFor();
   assert.equal(await dialog.getByLabel('Name', { exact: true }).inputValue(), 'Stale draft');
+  await page.route('**/graphql', failInventory);
+  await dialog.getByRole('button', { name: 'Discard draft and reload latest item' }).click();
+  await dialog.getByRole('alert').filter({ hasText: 'Could not reload' }).waitFor();
+  assert.equal(await dialog.getByLabel('Name', { exact: true }).inputValue(), 'Stale draft');
+  assert.equal(await dialog.getByRole('button', { name: 'Discard draft and reload latest item' }).isEnabled(), true);
+  await page.unroute('**/graphql', failInventory);
   await dialog.getByRole('button', { name: 'Discard draft and reload latest item' }).click();
   await dialog.getByRole('group', { name: 'Stock entry 1', exact: true }).getByLabel('Quantity').waitFor();
   await page.waitForFunction(() => document.querySelector('[role="dialog"] input[inputmode="decimal"]')?.value === '4.5');

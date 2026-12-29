@@ -32,7 +32,7 @@ On Windows PowerShell, use `npm.cmd` instead of `npm` if execution policy blocks
 | `NODE_ENV` | Set to production to serve the built frontend from Express. |
 | `VITE_GRAPHQL_URL` | Optional frontend build-time API URL override in `client/.env`; defaults to `/graphql`. |
 
-The client sends bearer tokens. Owned inventory and legacy operations enforce ownership; shared inventory uses inherited viewer/editor grants with filtered relationships. Inventory writes serialize per owner inside database transactions, including grant changes and legacy reference writes. Legacy writes have field restrictions and never confer sharing rights. Migration and release hardening remain incomplete; use this prototype for development only.
+The client sends bearer tokens. Owned inventory and legacy operations enforce ownership; shared inventory uses inherited viewer/editor grants with filtered relationships. Inventory writes serialize per owner inside database transactions, including grant changes and legacy reference writes. Earlier-list writes use four typed compatibility operations with ownership and reference guards; generic record/JSON mutations are removed. Migration and release hardening remain incomplete; use this prototype for development only.
 
 ## Synthetic demo
 
@@ -74,8 +74,20 @@ The smoke runner uses a fresh in-memory signing secret and also exercises typed 
 
 Milestone 2's additive stock schema, typed operations, precision limits, compatibility rules, and remaining migration work are documented in [docs/INVENTORY_MODEL.md](docs/INVENTORY_MODEL.md).
 
-For a local static-serving check, build, set `NODE_ENV=production`, and run `npm start`. Express handles `/graphql` before the frontend fallback. Release deployment remains milestone 5 work.
+For a local static-serving check, build, set `NODE_ENV=production`, and run `npm start`. Express handles `/graphql` before the frontend fallback. Deployment and recovery steps are documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); unresolved release gates are in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
 ## Manual workflow verification
 
-On a dedicated development database, verify signup/login, category/location creation, location renaming, category moves, confirmed deletion, multiple-category items, decimal stock, search/filters, editing, conflict recovery, and unlinking in `/lists`. Share a category with a second registered account and verify viewer/editor behavior in Shared Lists. Earlier-list creation/deletion remains at `/legacy-lists`. Smoke coverage includes owner/collaborator browser workflows, hidden relationships, revocation with draft retention, mobile width, transaction rollback, and concurrent move/link/delete/stock/revocation scenarios.
+On a dedicated development database, verify signup/login, category/location creation, location renaming, category moves, confirmed deletion, multiple-category items, decimal stock, search/filters, editing, conflict recovery, and unlinking in `/lists`. Share a category with a second registered account and verify viewer/editor behavior in Shared Lists. Earlier-list creation/deletion remains at `/legacy-lists`. Smoke coverage includes owner/collaborator browser workflows, hidden relationships, revocation with draft retention, mobile width, keyboard dialog focus/creation/deletion, validation and failed-load recovery, transaction rollback, and concurrent move/link/delete/stock/revocation scenarios.
+
+
+## Migration reporting and rehearsal
+
+```sh
+npm run migration:report -- --demo
+npm run migration:rehearse -- --demo
+```
+
+These commands use synthetic fixtures by default only when `--demo` is explicit. The reporter can read an approved JSON snapshot with `--input`; the rehearsal imports that copy into its own temporary replica set and verifies persistence, exact totals, idempotence and rollback. Neither command connects to the configured inventory database. See [docs/MIGRATION.md](docs/MIGRATION.md) for the format, review decisions and limits. No production migration command is provided.
+
+Compatible dependency updates pass local checks. The client audit is clear at the latest checkpoint; remaining server critical/high advisories block release. See the [release checklist](docs/RELEASE_CHECKLIST.md) for evidence and next steps.

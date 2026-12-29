@@ -9,6 +9,8 @@
     "test": "npm --prefix server test",
     "test:e2e": "node scripts/smoke.cjs",
     "test:e2e:local": "node scripts/local-smoke.cjs",
+    "migration:report": "node scripts/migration-report.cjs",
+    "migration:rehearse": "node scripts/migration-rehearse.cjs",
     "verify:fresh": "node scripts/verify-fresh.cjs",
     "check": "npm run lint && npm test && npm run build",
     "seed": "npm --prefix server run seed"

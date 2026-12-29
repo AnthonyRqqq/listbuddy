@@ -31,6 +31,8 @@ module.exports = async function sharingUiSmoke(browser, baseURL, fixtures) {
     await viewerCard.getByText('Viewer — read only', { exact: true }).waitFor();
     assert.equal(await viewerCard.getByRole('button', { name: `Edit ${item.title}` }).count(), 0);
     assert.equal(await viewerPage.getByText(hidden.title, { exact: true }).count(), 0);
+    await viewerPage.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await viewerPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const editorPage = await accountPage(editor, '/lists?shared');
     const editorCard = editorPage.getByRole('article', { name: item.title, exact: true });
     await editorCard.getByRole('button', { name: `Edit ${item.title}` }).click();

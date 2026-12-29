@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApolloClient, useQuery } from '@apollo/client/react';
-import { Dialog } from 'primereact/dialog';
+import Dialog from './InventoryDialog';
 import { CATEGORY_SHARES, SET_SHARE, REMOVE_SHARE, SET_MEMBERSHIP, categoryPath } from '../lib/inventory';
 
 export function SharingDialog({ category, onClose }) {
