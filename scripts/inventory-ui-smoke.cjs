@@ -39,6 +39,7 @@ module.exports = async function inventoryUiSmoke(page, baseURL, user) {
   await dialog.waitFor({ state: 'hidden' });
   const card = page.getByRole('article', { name: 'Decimal supplies', exact: true });
   await card.getByText('0.3 kg', { exact: true }).waitFor();
+  await card.getByRole('button', { name: 'Decimal supplies', exact: false }).first().click();
   await page.getByRole('region', { name: 'Inventory totals' }).getByText('0.3 kg', { exact: true }).waitFor();
   assert.equal(await card.count(), 1);
   await page.getByRole('button', { name: 'Rename Shelf A', exact: true }).click();

@@ -16,6 +16,7 @@ export default function AccountForm({
   afterLogin,
   verifyLogin,
 }) {
+  const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [verifyPassword, setVerifyPassword] = useState("");
@@ -45,6 +46,7 @@ export default function AccountForm({
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+    if (busy) return;
 
     if (!validateEmail(email))
       return setErrorMessage("Please enter a valid email address.");
@@ -52,6 +54,7 @@ export default function AccountForm({
     if (signup && password !== verifyPassword)
       return setErrorMessage("Password and Verify Password fields must match.");
 
+    setBusy(true);
     try {
       if (signup) {
         const createResponse = await createUser({
@@ -79,7 +82,7 @@ export default function AccountForm({
         return setErrorMessage("Error creating account. Please try again.");
       else
         return setErrorMessage("Invalid email or password. Please try again.");
-    }
+    } finally { setBusy(false); }
   };
 
   const handleOnHide = async () => {
@@ -94,6 +97,8 @@ export default function AccountForm({
     return (
       <div className="d-flex py-1 justify-content-center">
         <InputText
+          aria-label={placeHolder}
+          disabled={busy}
           value={input}
           name={inputName}
           onChange={handleInputChange}
@@ -140,7 +145,7 @@ export default function AccountForm({
           })}
 
         <div className="justify-content-center d-flex">
-          <Button rounded type="submit" className="my-1">
+          <Button disabled={busy} loading={busy} rounded type="submit" className="my-1">
             Submit
           </Button>
         </div>
@@ -150,10 +155,9 @@ export default function AccountForm({
         <Button
           rounded
           onClick={async () => {
+            handleOnHide();
             if (signup) setShowLogin(true);
             else setShowSignupForm(true);
-
-            handleOnHide();
           }}
         >
           {signup

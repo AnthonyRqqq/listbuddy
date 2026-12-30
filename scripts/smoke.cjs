@@ -79,6 +79,15 @@ async function run() {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const baseURL = `http://127.0.0.1:${app.listener.address().port}`;
+  await page.goto(baseURL);
+  await page.getByRole('heading', { name: 'Your things, in order.' }).waitFor();
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${baseURL}/legacy-lists`);
   await page.getByRole('link', { name: 'Login / Signup' }).click();
   await page.getByPlaceholder('Email', { exact: true }).fill('demo@example.com');

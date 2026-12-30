@@ -1,21 +1,23 @@
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { useState } from "react";
+
 import LoginForm from "./Account/LoginForm";
 import SignupForm from "./Account/SignupForm";
 import Auth from "../lib/auth";
 
 import "./Nav.css";
 
-export default function Nav() {
-  const [showLogin, setShowLogin] = useState(false);
-  const [showSignupForm, setShowSignupForm] = useState(null);
+export default function Nav({ account, setAccount }) {
+  const showLogin = account === "login";
+  const setShowLogin = value => setAccount(value ? "login" : null);
+  const showSignupForm = account === "signup";
+  const setShowSignupForm = value => setAccount(value ? "signup" : null);
   const navigate = useNavigate();
   const currentPage = useLocation().pathname;
 
   const navItems = [
-    { label: "Home", path: "/" },
-    { label: "My Lists", path: "/lists" },
-    { label: "Shared Lists", path: "/lists?shared" },
+
+    { label: "My inventory", path: "/lists" },
+    { label: "Shared inventory", path: "/lists?shared" },
   ];
 
   return (
@@ -30,7 +32,7 @@ export default function Nav() {
         setShowLogin={setShowLogin}
         onHide={() => setShowSignupForm(false)}
       />
-      <ul className="nav-menu">
+      <nav aria-label="Main navigation"><Link className="brand" to="/">ListBuddy<span>Your things, in order.</span></Link><ul className="nav-menu">
         {/* Link to login page, changes to logout button if user logged in */}
         {!Auth.loggedIn() ? (
           <li className="nav-item">
@@ -57,7 +59,7 @@ export default function Nav() {
             </Link>
           </li>
         )}
-        {navItems.map((item, idx) => (
+        {Auth.loggedIn() && navItems.map((item, idx) => (
           <li className="nav-item" key={idx}>
             <a
               href={item.path}
@@ -71,7 +73,7 @@ export default function Nav() {
             </a>
           </li>
         ))}
-      </ul>
+      </ul></nav>
     </>
   );
 }

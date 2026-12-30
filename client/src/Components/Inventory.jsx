@@ -35,9 +35,16 @@ function Totals({ values }) {
 function InventoryContent({ shared }) {
   const { data, loading, error, refetch } = useQuery(shared ? SHARED_INVENTORY : INVENTORY, { fetchPolicy: 'no-cache' });
   const [dialog, setDialog] = useState(null);
-  const [filter, setFilter] = useState('all');
-  const [search, setSearch] = useState('');
-  const [locationFilter, setLocationFilter] = useState('all');
+  const [params, setParams] = useSearchParams();
+  const filter = params.get('category') || 'all';
+  const search = params.get('q') || '';
+  const locationFilter = params.get('location') || 'all';
+  function updateParam(key, value, replace = false) {
+    setParams(() => { const next = new URLSearchParams(window.location.search); if (!value || value === 'all') next.delete(key); else next.set(key, value); return next; }, { replace });
+  }
+  const setFilter = value => updateParam('category', value);
+  const setSearch = value => updateParam('q', value, true);
+  const setLocationFilter = value => updateParam('location', value);
   const [refreshError, setRefreshError] = useState('');
   const inventory = data?.myInventory;
   async function refresh() {
@@ -50,7 +57,7 @@ function InventoryContent({ shared }) {
   const { categories, items, locations } = inventory;
   const view = filteredInventory(items, categories, { search, category: filter, location: locationFilter });
   const visible = view.items;
-  return <section className="inventory">
+  return <section className="inventory workspace">
     <h1 data-inventory-heading tabIndex={-1}>{shared ? 'Shared inventory' : 'My inventory'}</h1>
     {(error || refreshError) && <p role="alert">{refreshError || 'Could not refresh inventory.'} <button onClick={refresh}>Retry</button></p>}
     <div className="inventory-actions">
@@ -64,9 +71,13 @@ function InventoryContent({ shared }) {
       {' '}Their quantities are excluded from these totals. <Link to="/legacy-lists">View earlier lists</Link>.
     </p>}
     <section aria-label="Inventory totals"><h2>Inventory totals</h2><p>Each item is counted once across all categories. Units are kept separate.</p><Totals values={inventory.totals} /></section>
+    <div className="workspace-grid"><aside className="workspace-sidebar" aria-label="Browse inventory">
+    <h2>Browse</h2>
+    <button className="browse-link" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All items <span>{items.length}</span></button>
+    <button className="browse-link" aria-pressed={filter === 'unassigned'} onClick={() => setFilter('unassigned')}>Unassigned</button>
     <h2>Categories</h2>
     {!categories.length ? <p>No categories yet. Items can remain unassigned.</p> : <ul>{categories.map(category =>
-      <li key={category._id}>{categoryPath(category, categories)} {shared ? `(${category.effective_role})` :
+      <li key={category._id}><button className="browse-link" aria-pressed={filter === category._id} onClick={() => setFilter(category._id)}>{categoryPath(category, categories)}</button> {shared ? `(${category.effective_role})` :
         <><button onClick={() => setDialog({ kind: 'sharing', category })} aria-label={`Share ${category.title}`}>Share</button>
           <button onClick={() => setDialog({ kind: 'management', action: { operation: 'move', kind: 'category', record: category } })} aria-label={`Move ${category.title}`}>Move</button>
           <button onClick={() => setDialog({ kind: 'management', action: { operation: 'delete', kind: 'category', record: category } })} aria-label={`Delete category ${category.title}`}>Delete</button></>}</li>
@@ -77,7 +88,7 @@ function InventoryContent({ shared }) {
         <button onClick={() => setDialog({ kind: 'management', action: { operation: 'delete', kind: 'location', record: location } })} aria-label={`Delete location ${location.title}`}>Delete</button>
       </li>)}</ul>}
     </section>}
-    <h2>Items</h2>
+    </aside><div className="workspace-main"><div className="workspace-heading"><p className="eyebrow">YOUR INVENTORY</p><h2>{filter === "all" ? "All items" : filter === "unassigned" ? "Unassigned" : categoryPath(categories.find(category => category._id === filter), categories) || "Category unavailable"}</h2></div>
     <label>Search item names<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
     <label htmlFor="inventory-filter">Show items</label><select id="inventory-filter" value={filter} onChange={event => setFilter(event.target.value)}>
       <option value="all">All items</option><option value="unassigned">Unassigned items</option>
@@ -94,10 +105,10 @@ function InventoryContent({ shared }) {
     </section>
     {!visible.length && <p>No items in this view.</p>}
     <div className="inventory-items">{visible.map(item => <article className="inventory-card" key={item._id} aria-label={item.title}>
-      <h3>{item.title}</h3>
+      <h3><button className="item-title" aria-expanded={params.get("item") === item._id} onClick={() => updateParam("item", params.get("item") === item._id ? null : item._id)}>{item.title}<span aria-hidden="true"> ?</span></button></h3>
       <p>{item.category_ids.length ? item.category_ids.map(id => categoryPath(categories.find(category => category._id === id), categories)).join(', ') : 'Unassigned'}</p>
       <Totals values={item.stock_totals} />
-      <ul>{item.stock_entries.map(entry => <li key={entry._id}>
+      <div className="item-expanded" hidden={params.get("item") !== item._id}><h4>Stock by location</h4><ul>{item.stock_entries.map(entry => <li key={entry._id}>
         {locations.find(location => location._id === entry.location_id)?.title || 'Unspecified location'}: {entry.quantity} {entry.unit || '(no unit)'}
       </li>)}</ul>
       {(!shared || item.effective_role === 'editor') ? <>
@@ -105,7 +116,8 @@ function InventoryContent({ shared }) {
         {!shared && <button onClick={() => setDialog({ kind: 'management', action: { operation: 'delete', kind: 'item', record: item } })} aria-label={`Delete item ${item.title}`}>Delete item</button>}
         {shared && <button onClick={() => setDialog({ kind: 'memberships', item })}>Manage memberships</button>}
       </> : <p>Viewer — read only</p>}
-    </article>)}</div>
+      </div>
+    </article>)}</div></div></div>
     {dialog?.kind === 'sharing' && <SharingDialog category={dialog.category} onClose={() => setDialog(null)} />}
     {dialog?.kind === 'memberships' && <MembershipDialog item={dialog.item} categories={categories} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); return refresh(); }} />}
     {dialog?.kind === 'management' && <InventoryManagement action={dialog.action} categories={categories} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); return refresh(); }} />}

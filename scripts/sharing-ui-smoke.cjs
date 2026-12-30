@@ -28,6 +28,7 @@ module.exports = async function sharingUiSmoke(browser, baseURL, fixtures) {
     await shareDialog.getByRole('button', { name: `Remove access for ${viewer.email}` }).waitFor();
     const viewerPage = await accountPage(viewer, '/lists?shared');
     const viewerCard = viewerPage.getByRole('article', { name: item.title, exact: true });
+    await viewerCard.getByRole('button', { name: item.title, exact: false }).first().click();
     await viewerCard.getByText('Viewer — read only', { exact: true }).waitFor();
     assert.equal(await viewerCard.getByRole('button', { name: `Edit ${item.title}` }).count(), 0);
     assert.equal(await viewerPage.getByText(hidden.title, { exact: true }).count(), 0);
@@ -35,6 +36,7 @@ module.exports = async function sharingUiSmoke(browser, baseURL, fixtures) {
     assert.equal(await viewerPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const editorPage = await accountPage(editor, '/lists?shared');
     const editorCard = editorPage.getByRole('article', { name: item.title, exact: true });
+    await editorCard.getByRole('button', { name: item.title, exact: false }).first().click();
     await editorCard.getByRole('button', { name: `Edit ${item.title}` }).click();
     const editDialog = editorPage.getByRole('dialog', { name: 'Edit item', exact: true });
     assert.equal(await editDialog.getByRole('group', { name: 'Category memberships' }).count(), 0);

@@ -245,3 +245,24 @@ Applied compatible server/client dependency updates without forced major upgrade
 Verification after dependency updates: all 27 backend/helper tests, frontend lint, production build, mixed-inventory migration rehearsal, and the complete local replica-set/browser/standalone suite pass. The existing bundle-size warning remains. All temporary MongoDB processes completed cleanup. Prior working changes were retained; no remote Git operation, deployment, preserved inventory inspection, backup or migration occurred.
 
 Next concrete step: review major upgrades for Apollo Server (including Express integration), MongoDB/Mongoose (including middleware/session and transaction behavior), bcrypt native packaging and development dependencies. Refresh advisory/runtime requirements first, update one compatible family at a time, and rerun unit tests, migration rehearsal and full local browser/transaction checks before proceeding. Then execute the target-platform install, operational hardening, backup/restore and staging release checklist within the appropriate authorization. Preserve the offline migration safety boundary; do not adapt its temporary-URI runner into a live migration shortcut.
+
+
+### Experience redesign checkpoint (2026-12-30)
+
+Approved direction: warm neutral/green styling, balanced desktop/mobile layouts, compact inventory list with detail views, and descriptions plus individual dated notes for items/categories/locations. New item/category documentation follows sharing; location documentation and earlier notes remain owner-only.
+
+Started the visual foundation: shared color tokens, typography, responsive branded navigation, green PrimeReact theme, touch-sized inventory controls, list-oriented cards, focus indicators and reduced-motion support. Lint and production build pass. This is a partial foundation, not completion of the approved redesign; browser acceptance has not yet been rerun.
+
+Next: complete application shell and account landing behavior, category navigation, responsive item detail panel and URL selection/filter state. Then implement descriptions and record-bound dated notes with versioning, transaction authorization and preserved legacy notes, followed by permission/browser/migration regression checks. The present cards still show their existing controls and stock details; those must move into contextual detail views. Do not mark redesign or documentation features complete.
+
+
+### Workspace navigation checkpoint (2026-12-30)
+
+Added a desktop category sidebar and responsive single-column layout, selectable compact item rows with expandable stock/actions, and URL-backed category/search/location/item selection. Updated browser workflows to open rows before editing. This is an intermediate redesign: dedicated side-panel/mobile detail routes, contextual management menus, descriptions and dated notes remain outstanding. Lint, production build and the complete local API/browser/standalone suite pass. Fixed rapid URL-filter updates overwriting newer query state during browser verification. Preserve this scope distinction when resuming.
+
+
+### Landing page checkpoint (2026-12-30)
+
+Added the missing home index route with a welcoming hero, Get started/Sign in actions, clearly labeled sample inventory preview, benefit summaries, account invitation and footer. Shared shell owns account dialog state and subscribes to auth changes; signed-in home visits redirect to inventory. Anonymous navigation hides inventory links. Fixed login/signup dialog switching after lifting state. Added accessible input names and pending/duplicate-submit protection.
+
+Lint and production build pass. Browser suite now exercises home content, signup opening/cancellation and 390px overflow before existing account/inventory workflows. The full local API/browser/standalone suite passes, including the new landing checks. Dedicated screenshot review and broader landing-specific redirect coverage remain follow-up validation; documentation features and detail panels remain outstanding.
